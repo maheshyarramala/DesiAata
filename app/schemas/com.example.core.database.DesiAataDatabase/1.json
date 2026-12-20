@@ -1,0 +1,142 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+    "entities": [
+      {
+        "tableName": "players",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`player_id` TEXT NOT NULL, `nickname` TEXT NOT NULL, `avatar_id` TEXT NOT NULL, `created_at_epoch_ms` INTEGER NOT NULL, `updated_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`player_id`))",
+        "fields": [
+          {"fieldPath": "playerId", "columnName": "player_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "nickname", "columnName": "nickname", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "avatarId", "columnName": "avatar_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "createdAtEpochMs", "columnName": "created_at_epoch_ms", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "updatedAtEpochMs", "columnName": "updated_at_epoch_ms", "affinity": "INTEGER", "notNull": true}
+        ],
+        "primaryKey": {"autoGenerate": false, "columnNames": ["player_id"]}
+      },
+      {
+        "tableName": "games",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`game_id` TEXT NOT NULL, `display_name` TEXT NOT NULL, `traditional_origin` TEXT NOT NULL, `short_description` TEXT NOT NULL, `detailed_description` TEXT NOT NULL, `min_players` INTEGER NOT NULL, `max_players` INTEGER NOT NULL, `player_count_label` TEXT NOT NULL, `category` TEXT NOT NULL, `artwork_id` TEXT NOT NULL, `ruleset_id` TEXT NOT NULL, `availability_status` TEXT NOT NULL, `offline_supported` INTEGER NOT NULL, `ai_support_status` TEXT NOT NULL, `version` TEXT NOT NULL, `implementation_order` INTEGER NOT NULL, PRIMARY KEY(`game_id`))",
+        "fields": [
+          {"fieldPath": "gameId", "columnName": "game_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "displayName", "columnName": "display_name", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "traditionalOrigin", "columnName": "traditional_origin", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "shortDescription", "columnName": "short_description", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "detailedDescription", "columnName": "detailed_description", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "minPlayers", "columnName": "min_players", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "maxPlayers", "columnName": "max_players", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "playerCountLabel", "columnName": "player_count_label", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "category", "columnName": "category", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "artworkId", "columnName": "artwork_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "rulesetId", "columnName": "ruleset_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "availabilityStatus", "columnName": "availability_status", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "offlineSupported", "columnName": "offline_supported", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "aiSupportStatus", "columnName": "ai_support_status", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "version", "columnName": "version", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "implementationOrder", "columnName": "implementation_order", "affinity": "INTEGER", "notNull": true}
+        ],
+        "primaryKey": {"autoGenerate": false, "columnNames": ["game_id"]},
+        "indices": [
+          {"name": "index_games_ruleset_id", "unique": true, "columnNames": ["ruleset_id"], "orders": [], "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_games_ruleset_id` ON `${TABLE_NAME}` (`ruleset_id`)"},
+          {"name": "index_games_category", "unique": false, "columnNames": ["category"], "orders": [], "createSql": "CREATE INDEX IF NOT EXISTS `index_games_category` ON `${TABLE_NAME}` (`category`)"}
+        ]
+      },
+      {
+        "tableName": "match_history",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`match_id` TEXT NOT NULL, `game_id` TEXT NOT NULL, `player_id` TEXT NOT NULL, `start_time_epoch_ms` INTEGER NOT NULL, `end_time_epoch_ms` INTEGER NOT NULL, `duration_ms` INTEGER NOT NULL, `player_count` INTEGER NOT NULL, `outcome` TEXT NOT NULL, `winner_id` TEXT, `move_count` INTEGER NOT NULL, `game_engine_version` TEXT NOT NULL, PRIMARY KEY(`match_id`), FOREIGN KEY(`game_id`) REFERENCES `games`(`game_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`player_id`) REFERENCES `players`(`player_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {"fieldPath": "matchId", "columnName": "match_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "gameId", "columnName": "game_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "playerId", "columnName": "player_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "startTimeEpochMs", "columnName": "start_time_epoch_ms", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "endTimeEpochMs", "columnName": "end_time_epoch_ms", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "durationMs", "columnName": "duration_ms", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "playerCount", "columnName": "player_count", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "outcome", "columnName": "outcome", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "winnerId", "columnName": "winner_id", "affinity": "TEXT"},
+          {"fieldPath": "moveCount", "columnName": "move_count", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "gameEngineVersion", "columnName": "game_engine_version", "affinity": "TEXT", "notNull": true}
+        ],
+        "primaryKey": {"autoGenerate": false, "columnNames": ["match_id"]},
+        "indices": [
+          {"name": "index_match_history_game_id", "unique": false, "columnNames": ["game_id"], "orders": [], "createSql": "CREATE INDEX IF NOT EXISTS `index_match_history_game_id` ON `${TABLE_NAME}` (`game_id`)"},
+          {"name": "index_match_history_player_id", "unique": false, "columnNames": ["player_id"], "orders": [], "createSql": "CREATE INDEX IF NOT EXISTS `index_match_history_player_id` ON `${TABLE_NAME}` (`player_id`)"},
+          {"name": "index_match_history_start_time_epoch_ms", "unique": false, "columnNames": ["start_time_epoch_ms"], "orders": [], "createSql": "CREATE INDEX IF NOT EXISTS `index_match_history_start_time_epoch_ms` ON `${TABLE_NAME}` (`start_time_epoch_ms`)"}
+        ],
+        "foreignKeys": [
+          {"table": "games", "onDelete": "CASCADE", "onUpdate": "NO ACTION", "columns": ["game_id"], "referencedColumns": ["game_id"]},
+          {"table": "players", "onDelete": "CASCADE", "onUpdate": "NO ACTION", "columns": ["player_id"], "referencedColumns": ["player_id"]}
+        ]
+      },
+      {
+        "tableName": "player_statistics",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`player_id` TEXT NOT NULL, `total_matches` INTEGER NOT NULL, `wins` INTEGER NOT NULL, `losses` INTEGER NOT NULL, `draws` INTEGER NOT NULL, `win_percentage` REAL NOT NULL, `most_played_game_id` TEXT, `best_win_streak` INTEGER NOT NULL, `current_win_streak` INTEGER NOT NULL, `updated_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`player_id`), FOREIGN KEY(`player_id`) REFERENCES `players`(`player_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`most_played_game_id`) REFERENCES `games`(`game_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {"fieldPath": "playerId", "columnName": "player_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "totalMatches", "columnName": "total_matches", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "wins", "columnName": "wins", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "losses", "columnName": "losses", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "draws", "columnName": "draws", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "winPercentage", "columnName": "win_percentage", "affinity": "REAL", "notNull": true},
+          {"fieldPath": "mostPlayedGameId", "columnName": "most_played_game_id", "affinity": "TEXT"},
+          {"fieldPath": "bestWinStreak", "columnName": "best_win_streak", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "currentWinStreak", "columnName": "current_win_streak", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "updatedAtEpochMs", "columnName": "updated_at_epoch_ms", "affinity": "INTEGER", "notNull": true}
+        ],
+        "primaryKey": {"autoGenerate": false, "columnNames": ["player_id"]},
+        "indices": [
+          {"name": "index_player_statistics_most_played_game_id", "unique": false, "columnNames": ["most_played_game_id"], "orders": [], "createSql": "CREATE INDEX IF NOT EXISTS `index_player_statistics_most_played_game_id` ON `${TABLE_NAME}` (`most_played_game_id`)"}
+        ],
+        "foreignKeys": [
+          {"table": "players", "onDelete": "CASCADE", "onUpdate": "NO ACTION", "columns": ["player_id"], "referencedColumns": ["player_id"]},
+          {"table": "games", "onDelete": "SET NULL", "onUpdate": "NO ACTION", "columns": ["most_played_game_id"], "referencedColumns": ["game_id"]}
+        ]
+      },
+      {
+        "tableName": "achievements",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`achievement_id` TEXT NOT NULL, `player_id` TEXT NOT NULL, `game_id` TEXT, `code` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `is_unlocked` INTEGER NOT NULL, `unlocked_at_epoch_ms` INTEGER, PRIMARY KEY(`achievement_id`), FOREIGN KEY(`player_id`) REFERENCES `players`(`player_id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`game_id`) REFERENCES `games`(`game_id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {"fieldPath": "achievementId", "columnName": "achievement_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "playerId", "columnName": "player_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "gameId", "columnName": "game_id", "affinity": "TEXT"},
+          {"fieldPath": "code", "columnName": "code", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "title", "columnName": "title", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "description", "columnName": "description", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "isUnlocked", "columnName": "is_unlocked", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "unlockedAtEpochMs", "columnName": "unlocked_at_epoch_ms", "affinity": "INTEGER"}
+        ],
+        "primaryKey": {"autoGenerate": false, "columnNames": ["achievement_id"]},
+        "indices": [
+          {"name": "index_achievements_player_id_code", "unique": true, "columnNames": ["player_id", "code"], "orders": [], "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_achievements_player_id_code` ON `${TABLE_NAME}` (`player_id`, `code`)"},
+          {"name": "index_achievements_game_id", "unique": false, "columnNames": ["game_id"], "orders": [], "createSql": "CREATE INDEX IF NOT EXISTS `index_achievements_game_id` ON `${TABLE_NAME}` (`game_id`)"}
+        ],
+        "foreignKeys": [
+          {"table": "players", "onDelete": "CASCADE", "onUpdate": "NO ACTION", "columns": ["player_id"], "referencedColumns": ["player_id"]},
+          {"table": "games", "onDelete": "SET NULL", "onUpdate": "NO ACTION", "columns": ["game_id"], "referencedColumns": ["game_id"]}
+        ]
+      },
+      {
+        "tableName": "user_settings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`player_id` TEXT NOT NULL, `theme_preference` TEXT NOT NULL, `sound_enabled` INTEGER NOT NULL, `haptics_enabled` INTEGER NOT NULL, `language_code` TEXT NOT NULL, `updated_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`player_id`), FOREIGN KEY(`player_id`) REFERENCES `players`(`player_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {"fieldPath": "playerId", "columnName": "player_id", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "themePreference", "columnName": "theme_preference", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "soundEnabled", "columnName": "sound_enabled", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "hapticsEnabled", "columnName": "haptics_enabled", "affinity": "INTEGER", "notNull": true},
+          {"fieldPath": "languageCode", "columnName": "language_code", "affinity": "TEXT", "notNull": true},
+          {"fieldPath": "updatedAtEpochMs", "columnName": "updated_at_epoch_ms", "affinity": "INTEGER", "notNull": true}
+        ],
+        "primaryKey": {"autoGenerate": false, "columnNames": ["player_id"]},
+        "foreignKeys": [
+          {"table": "players", "onDelete": "CASCADE", "onUpdate": "NO ACTION", "columns": ["player_id"], "referencedColumns": ["player_id"]}
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a1b2c3d4e5f60718293a4b5c6d7e8f90')"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">DesiAata</string>
+    <string name="app_tagline">Traditional Games. Endless Fun.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_games">Games</string>
+    <string name="nav_challenges">Challenges</string>
+    <string name="nav_leaderboard">Leaderboard</string>
+    <string name="nav_profile">Profile</string>
+    <string name="offline_ready_badge">100% Offline Ready</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_hero_banner">Carved traditional Indian wooden game board illustration</string>
+    <string name="cd_puli_meka_art">Puli Meka Tigers and Goats carved rosewood board</string>
+    <string name="cd_heritage_dice_art">Traditional Indian cowrie shells and wooden dice</string>
+    <string name="achievements_title">Achievements</string>
+    <string name="statistics_title">Performance Analytics</string>
+    <string name="match_history_title">Match History</string>
+    <string name="local_leaderboard_title">Device Leaderboard</string>
+</resources>
