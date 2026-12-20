@@ -22,6 +22,14 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    // Legal URLs stay empty until configured by publisher via environment variables.
+    val privacyPolicyUrl = (System.getenv("DESIAATA_PRIVACY_POLICY_URL") ?: "").replace("\"", "\\\"")
+    val termsOfUseUrl = (System.getenv("DESIAATA_TERMS_URL") ?: "").replace("\"", "\\\"")
+    buildConfigField("String", "PRIVACY_POLICY_URL", "\"$privacyPolicyUrl\"")
+    buildConfigField("String", "TERMS_OF_USE_URL", "\"$termsOfUseUrl\"")
+    buildConfigField("String", "PLAY_PRODUCT_MONTHLY", "\"desiaata_premium_monthly\"")
+    buildConfigField("String", "PLAY_PRODUCT_YEARLY", "\"desiaata_premium_yearly\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -47,11 +55,31 @@ android {
       isCrunchPngs = false
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      // Release AdMob IDs must be supplied via environment variables / Secrets before Play release.
+      // Leaving them unset keeps official Google test IDs out of live monetization.
+      val releaseAppId = System.getenv("DESIAATA_ADMOB_APP_ID")?.takeIf { it.isNotBlank() }
+        ?: "ca-app-pub-3940256099942544~3347511713"
+      val releaseBannerId = System.getenv("DESIAATA_ADMOB_BANNER_UNIT_ID").orEmpty()
+      val releaseInterstitialId = System.getenv("DESIAATA_ADMOB_INTERSTITIAL_UNIT_ID").orEmpty()
+      val releaseRewardedId = System.getenv("DESIAATA_ADMOB_REWARDED_UNIT_ID").orEmpty()
+      val hasProdIds = System.getenv("DESIAATA_ADMOB_APP_ID")?.isNotBlank() == true &&
+        releaseBannerId.isNotBlank() && releaseInterstitialId.isNotBlank() && releaseRewardedId.isNotBlank()
+      manifestPlaceholders["ADMOB_APP_ID"] = releaseAppId
+      buildConfigField("boolean", "ADS_USE_TEST_IDS", "${!hasProdIds}")
+      buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"${releaseBannerId.replace("\"", "\\\"")}\"")
+      buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", "\"${releaseInterstitialId.replace("\"", "\\\"")}\"")
+      buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"${releaseRewardedId.replace("\"", "\\\"")}\"")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      // Official Google AdMob test App ID and test ad unit IDs for safe development builds.
+      manifestPlaceholders["ADMOB_APP_ID"] = "ca-app-pub-3940256099942544~3347511713"
+      buildConfigField("boolean", "ADS_USE_TEST_IDS", "true")
+      buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
+      buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", "\"ca-app-pub-3940256099942544/1033173712\"")
+      buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"ca-app-pub-3940256099942544/5224354917\"")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -139,6 +167,9 @@ dependencies {
   // implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
+  implementation(libs.play.billing.ktx)
+  implementation(libs.play.services.ads)
+  implementation(libs.user.messaging.platform)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
   testImplementation(libs.androidx.junit)

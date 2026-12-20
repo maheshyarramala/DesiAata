@@ -5,7 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.model.GameCategory
 import com.example.core.model.GameId
+import com.example.data.ads.AdsManager
+import com.example.domain.ads.AdPlacement
 import com.example.domain.game.GameRepository
+import com.example.domain.monetization.PlayEntitlementRepository
 import com.example.domain.player.PlayerRepository
 import com.example.domain.statistics.StatisticsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,7 +28,9 @@ import javax.inject.Inject
 class GamesViewModel @Inject constructor(
     gameRepository: GameRepository,
     private val playerRepository: PlayerRepository,
-    statisticsRepository: StatisticsRepository
+    statisticsRepository: StatisticsRepository,
+    entitlementRepository: PlayEntitlementRepository,
+    adsManager: AdsManager
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -56,8 +61,9 @@ class GamesViewModel @Inject constructor(
         gameRepository.observeAllGames(),
         filterStateFlow,
         playerRepository.observeUserPreferences(),
-        recentGameIdsFlow
-    ) { allGames, filters, prefs, recentIds ->
+        recentGameIdsFlow,
+        combine(entitlementRepository.entitlement, adsManager.consentState) { e, c -> e to c }
+    ) { allGames, filters, prefs, recentIds, _ ->
         val trimmed = filters.query.trim().lowercase()
         val favorites = prefs.favoriteGameIds
         val filtered = allGames.filter { game ->
@@ -76,6 +82,7 @@ class GamesViewModel @Inject constructor(
         }
         val byId = allGames.associateBy { it.id }
         val recentlyPlayed = recentIds.mapNotNull { byId[it] }
+        val bannerEligible = adsManager.evaluateBannerEligibility(AdPlacement.GAMES_CATALOG_BANNER).isEligible
         GamesUiState(
             isLoading = false,
             searchQuery = filters.query,
@@ -85,7 +92,10 @@ class GamesViewModel @Inject constructor(
             favoriteGameIds = favorites,
             recentlyPlayedGames = recentlyPlayed,
             allGamesCount = allGames.size,
-            filteredGames = filtered
+            filteredGames = filtered,
+            showBannerAd = bannerEligible,
+            bannerAdUnitId = adsManager.adConfig.unitIdFor(AdPlacement.GAMES_CATALOG_BANNER),
+            isTestAd = adsManager.adConfig.useTestIds
         )
     }.catch { throwable ->
         emit(

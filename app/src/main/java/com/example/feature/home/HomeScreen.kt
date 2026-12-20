@@ -70,6 +70,7 @@ import com.example.core.designsystem.components.LoadingStateView
 import com.example.core.designsystem.components.OfflineReadyBadge
 import com.example.core.designsystem.components.PlayerAvatarBadge
 import com.example.core.designsystem.components.SectionHeader
+import com.example.core.designsystem.components.AdBannerSlot
 import com.example.core.designsystem.components.StatusPill
 import com.example.core.designsystem.components.indianJaaliPattern
 import com.example.core.designsystem.withScriptFallback
@@ -80,8 +81,10 @@ import com.example.core.model.MembershipTier
 import com.example.core.model.PlayerAvatar
 import com.example.core.model.PlayerStatistics
 import com.example.domain.achievements.PlayerAchievement
+import com.example.domain.ads.AdPlacement
 import com.example.domain.game.TraditionalSavedMatch
 import com.example.domain.game.games.pulimeka.PuliMekaSavedMatch
+import com.example.domain.monetization.EntitlementSnapshot
 import com.example.domain.statistics.MatchSourceType
 import java.util.Locale
 
@@ -100,6 +103,7 @@ fun HomeRouteScreen(
     onNavigateToTournaments: () -> Unit = {},
     onNavigateToQuickMatch: () -> Unit = {},
     onNavigateToSeries: () -> Unit = {},
+    onNavigateToPremium: () -> Unit = {},
     onOpenMatchDetail: (String, MatchSourceType) -> Unit = { _, _ -> },
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -120,6 +124,7 @@ fun HomeRouteScreen(
         onNavigateToTournaments = onNavigateToTournaments,
         onNavigateToQuickMatch = onNavigateToQuickMatch,
         onNavigateToSeries = onNavigateToSeries,
+        onNavigateToPremium = onNavigateToPremium,
         onOpenMatchDetail = onOpenMatchDetail
     )
 }
@@ -141,6 +146,7 @@ fun HomeScreen(
     onNavigateToTournaments: () -> Unit = {},
     onNavigateToQuickMatch: () -> Unit = {},
     onNavigateToSeries: () -> Unit = {},
+    onNavigateToPremium: () -> Unit = {},
     onOpenMatchDetail: (String, MatchSourceType) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
@@ -426,10 +432,28 @@ fun HomeScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 SectionHeader(
-                    title = "Membership Roadmap",
-                    subtitle = "100% offline unlocked — no billing active"
+                    title = "DesiAata Premium",
+                    subtitle = if (uiState.entitlement.isPremiumActive) {
+                        "Active: ${uiState.entitlement.activePlan.displayName}"
+                    } else {
+                        "Optional ad-free & heritage themes via Google Play"
+                    }
                 )
-                MembershipPreviewCard(plans = uiState.membershipPlans)
+                MembershipPreviewCard(
+                    entitlement = uiState.entitlement,
+                    onOpenPremium = onNavigateToPremium
+                )
+            }
+        }
+
+        if (uiState.showBannerAd) {
+            item {
+                AdBannerSlot(
+                    isEligible = uiState.showBannerAd,
+                    placement = AdPlacement.HOME_BANNER,
+                    adUnitId = uiState.bannerAdUnitId,
+                    isTestAd = uiState.isTestAd
+                )
             }
         }
     }
@@ -1156,77 +1180,86 @@ private fun RecentlyPlayedSection(
 }
 
 @Composable
-private fun MembershipPreviewCard(plans: List<MembershipTier>) {
+private fun MembershipPreviewCard(
+    entitlement: EntitlementSnapshot,
+    onOpenPremium: () -> Unit
+) {
+    val extended = DesiAataThemeTokens.colors
     OutlinedCard(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClick = onOpenPremium)
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                 shape = MaterialTheme.shapes.medium
-            ),
+            )
+            .testTag("home_premium_card"),
         shape = MaterialTheme.shapes.medium
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.WorkspacePremium,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "DesiAata Membership Roadmap",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            plans.forEach { plan ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = plan.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = plan.highlights.firstOrNull().orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = plan.priceDisplay,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = plan.billingPeriodLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.WorkspacePremium,
+                        contentDescription = null,
+                        tint = extended.goldAccent
+                    )
+                    Text(
+                        text = if (entitlement.isPremiumActive) {
+                            entitlement.activePlan.displayName
+                        } else {
+                            "DesiAata Heritage+"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
+                StatusPill(
+                    text = entitlement.effectiveState.displayLabel,
+                    containerColor = if (entitlement.isPremiumActive) {
+                        extended.successContainer
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    contentColor = if (entitlement.isPremiumActive) {
+                        extended.onSuccessContainer
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    }
+                )
             }
             Text(
-                text = "Note: All offline boards, AI difficulties, profiles, achievements, and statistics work free without network or billing.",
+                text = if (entitlement.isPremiumActive) {
+                    "Thank you for supporting DesiAata! All heritage board themes, unlimited local profiles, and ad-free play are active."
+                } else {
+                    "All 8 offline boards, pass-and-play, AI, tutorials, stats, and backups remain free forever. Upgrade on Google Play for ad-free play, all 4 board themes, and unlimited local profiles."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Button(
+                onClick = onOpenPremium,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("home_open_premium_button")
+            ) {
+                Text(
+                    text = if (entitlement.isPremiumActive) "Manage Subscription" else "View Plans & Benefits"
+                )
+            }
         }
     }
 }

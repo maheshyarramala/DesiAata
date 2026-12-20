@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.audio.DesiAataSoundEngine
 import com.example.core.audio.DesiSoundEffect
+import com.example.data.ads.AdsManager
 import com.example.domain.achievements.AchievementUnlockNotifier
 import com.example.domain.achievements.UnlockedAchievementBanner
 import com.example.domain.player.PlayerRepository
@@ -20,7 +21,8 @@ import javax.inject.Inject
 class DesiAataShellViewModel @Inject constructor(
     private val achievementUnlockNotifier: AchievementUnlockNotifier,
     private val playerRepository: PlayerRepository,
-    private val soundEngine: DesiAataSoundEngine
+    private val soundEngine: DesiAataSoundEngine,
+    private val adsManager: AdsManager
 ) : ViewModel() {
 
     private val _currentBanner = MutableStateFlow<UnlockedAchievementBanner?>(null)
@@ -60,6 +62,28 @@ class DesiAataShellViewModel @Inject constructor(
 
     fun playNavigationSound() {
         soundEngine.play(DesiSoundEffect.BUTTON_TAP)
+    }
+
+    fun updateAdScreenContext(
+        isGameplay: Boolean,
+        isTutorial: Boolean,
+        isTournamentRound: Boolean
+    ) {
+        adsManager.isGameplayActive = isGameplay
+        adsManager.isTutorialActive = isTutorial
+        adsManager.isTournamentRoundActive = isTournamentRound
+    }
+
+    fun onCompletedMatchResultsExit(
+        activity: android.app.Activity?,
+        isTournamentMatch: Boolean,
+        onComplete: () -> Unit
+    ) {
+        adsManager.recordMatchCompletedAndMaybeShowInterstitial(
+            activity = activity,
+            isTournamentMatch = isTournamentMatch,
+            onComplete = onComplete
+        )
     }
 
     fun dismissCurrentBanner() {

@@ -20,7 +20,10 @@ data class GamesUiState(
     val favoriteGameIds: Set<String> = emptySet(),
     val recentlyPlayedGames: List<GameDefinition> = emptyList(),
     val allGamesCount: Int = 0,
-    val filteredGames: List<GameDefinition> = emptyList()
+    val filteredGames: List<GameDefinition> = emptyList(),
+    val showBannerAd: Boolean = false,
+    val bannerAdUnitId: String = "",
+    val isTestAd: Boolean = true
 )
 
 sealed interface GamesUiEvent {

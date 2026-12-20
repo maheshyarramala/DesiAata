@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -53,12 +54,14 @@ import com.example.core.designsystem.components.GameStatusBadge
 import com.example.core.designsystem.components.LoadingStateView
 import com.example.core.designsystem.components.OfflineReadyBadge
 import com.example.core.designsystem.components.SectionHeader
+import com.example.core.designsystem.components.AdBannerSlot
 import com.example.core.designsystem.components.StatusPill
 import com.example.core.designsystem.components.indianJaaliPattern
 import com.example.core.model.AiSupportStatus
 import com.example.core.model.GameCategory
 import com.example.core.model.GameDefinition
 import com.example.core.model.GameId
+import com.example.domain.ads.AdPlacement
 
 @Composable
 fun GamesRouteScreen(
@@ -98,171 +101,170 @@ fun GamesScreen(
             .indianJaaliPattern(tint = extended.subtlePatternTint)
             .padding(horizontal = spacing.md)
     ) {
-        Spacer(modifier = Modifier.height(spacing.md))
-        SectionHeader(
-            title = "Traditional Games",
-            subtitle = "${uiState.allGamesCount} heritage boards • Offline playable catalog"
-        )
-        Spacer(modifier = Modifier.height(spacing.sm))
-
-        OutlinedTextField(
-            value = uiState.searchQuery,
-            onValueChange = { onEvent(GamesUiEvent.SearchQueryChanged(it)) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("games_search_input"),
-            placeholder = { Text(text = "Search Puli Meka, Pachisi, Cowrie…") },
-            leadingIcon = {
-                Icon(imageVector = Icons.Rounded.Search, contentDescription = null)
-            },
-            trailingIcon = {
-                if (uiState.searchQuery.isNotEmpty()) {
-                    IconButton(
-                        onClick = { onEvent(GamesUiEvent.SearchQueryChanged("")) },
-                        modifier = Modifier.testTag("games_search_clear_button")
-                    ) {
-                        Icon(imageVector = Icons.Rounded.Clear, contentDescription = "Clear search")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.medium
-        )
-
-        Spacer(modifier = Modifier.height(spacing.xs))
-
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-            contentPadding = PaddingValues(vertical = 2.dp)
-        ) {
-            item {
-                FilterChip(
-                    selected = uiState.favoritesOnly,
-                    onClick = { onEvent(GamesUiEvent.ToggleFavoritesOnly) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (uiState.favoritesOnly) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text(text = "Favorites (${uiState.favoriteGameIds.size})") },
-                    modifier = Modifier.testTag("games_filter_favorites")
-                )
-            }
-            item {
-                FilterChip(
-                    selected = uiState.selectedCategory == null && !uiState.favoritesOnly,
-                    onClick = { onEvent(GamesUiEvent.CategorySelected(null)) },
-                    label = { Text(text = "All (${uiState.allGamesCount})") }
-                )
-            }
-            items(GameCategory.entries) { category ->
-                FilterChip(
-                    selected = uiState.selectedCategory == category,
-                    onClick = {
-                        val next = if (uiState.selectedCategory == category) null else category
-                        onEvent(GamesUiEvent.CategorySelected(next))
-                    },
-                    label = { Text(text = category.displayName) }
-                )
-            }
-        }
-
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-            contentPadding = PaddingValues(vertical = 2.dp)
-        ) {
-            items(PlayerCountFilter.entries) { filter ->
-                FilterChip(
-                    selected = uiState.selectedPlayerCount == filter,
-                    onClick = { onEvent(GamesUiEvent.PlayerCountSelected(filter)) },
-                    label = { Text(text = filter.label) },
-                    modifier = Modifier.testTag("games_filter_players_${filter.name.lowercase()}")
-                )
-            }
-        }
-
-        if (uiState.recentlyPlayedGames.isNotEmpty() &&
-            uiState.searchQuery.isBlank() &&
-            uiState.selectedCategory == null &&
-            !uiState.favoritesOnly
-        ) {
-            Spacer(modifier = Modifier.height(spacing.xs))
-            Text(
-                text = "Recently Played",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                contentPadding = PaddingValues(vertical = 4.dp),
-                modifier = Modifier.testTag("games_recently_played_row")
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val columns = if (maxWidth >= 640.dp) 2 else 1
+            val gridState = rememberLazyGridState()
+            LaunchedEffect(
+                uiState.selectedCategory,
+                uiState.selectedPlayerCount,
+                uiState.favoritesOnly
             ) {
-                items(uiState.recentlyPlayedGames, key = { "recent_${it.id.stableKey}" }) { game ->
-                    Surface(
-                        onClick = { onOpenGameDetail(game.id) },
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                gridState.scrollToItem(0)
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                state = gridState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("games_catalog_grid"),
+                contentPadding = PaddingValues(top = spacing.md, bottom = spacing.lg),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm)
+            ) {
+                item(key = "games_header", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        SectionHeader(
+                            title = "Traditional Games",
+                            subtitle = "${uiState.allGamesCount} heritage boards • Offline playable catalog"
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xs))
+                        OutlinedTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = { onEvent(GamesUiEvent.SearchQueryChanged(it)) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("games_search_input"),
+                            placeholder = { Text(text = "Search Puli Meka, Pachisi, Cowrie…") },
+                            leadingIcon = {
+                                Icon(imageVector = Icons.Rounded.Search, contentDescription = null)
+                            },
+                            trailingIcon = {
+                                if (uiState.searchQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { onEvent(GamesUiEvent.SearchQueryChanged("")) },
+                                        modifier = Modifier.testTag("games_search_clear_button")
+                                    ) {
+                                        Icon(imageVector = Icons.Rounded.Clear, contentDescription = "Clear search")
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.medium
+                        )
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            contentPadding = PaddingValues(vertical = 2.dp)
                         ) {
-                            GameBoardVectorArt(
-                                gameId = game.id,
-                                contentDescription = "${game.displayName} board",
-                                modifier = Modifier.size(28.dp)
-                            )
+                            item {
+                                FilterChip(
+                                    selected = uiState.favoritesOnly,
+                                    onClick = { onEvent(GamesUiEvent.ToggleFavoritesOnly) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (uiState.favoritesOnly) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    },
+                                    label = { Text(text = "Favorites (${uiState.favoriteGameIds.size})") },
+                                    modifier = Modifier.testTag("games_filter_favorites")
+                                )
+                            }
+                            item {
+                                FilterChip(
+                                    selected = uiState.selectedCategory == null && !uiState.favoritesOnly,
+                                    onClick = { onEvent(GamesUiEvent.CategorySelected(null)) },
+                                    label = { Text(text = "All (${uiState.allGamesCount})") }
+                                )
+                            }
+                            items(GameCategory.entries) { category ->
+                                FilterChip(
+                                    selected = uiState.selectedCategory == category,
+                                    onClick = {
+                                        val next = if (uiState.selectedCategory == category) null else category
+                                        onEvent(GamesUiEvent.CategorySelected(next))
+                                    },
+                                    label = { Text(text = category.displayName) }
+                                )
+                            }
+                        }
+
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            contentPadding = PaddingValues(vertical = 2.dp)
+                        ) {
+                            items(PlayerCountFilter.entries) { filter ->
+                                FilterChip(
+                                    selected = uiState.selectedPlayerCount == filter,
+                                    onClick = { onEvent(GamesUiEvent.PlayerCountSelected(filter)) },
+                                    label = { Text(text = filter.label) },
+                                    modifier = Modifier.testTag("games_filter_players_${filter.name.lowercase()}")
+                                )
+                            }
+                        }
+
+                        if (uiState.recentlyPlayedGames.isNotEmpty() &&
+                            uiState.searchQuery.isBlank() &&
+                            uiState.selectedCategory == null &&
+                            !uiState.favoritesOnly
+                        ) {
+                            Spacer(modifier = Modifier.height(spacing.xs))
                             Text(
-                                text = game.displayName,
+                                text = "Recently Played",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.primary
                             )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                contentPadding = PaddingValues(vertical = 4.dp),
+                                modifier = Modifier.testTag("games_recently_played_row")
+                            ) {
+                                items(uiState.recentlyPlayedGames, key = { "recent_${it.id.stableKey}" }) { game ->
+                                    Surface(
+                                        onClick = { onOpenGameDetail(game.id) },
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            GameBoardVectorArt(
+                                                gameId = game.id,
+                                                contentDescription = "${game.displayName} board",
+                                                modifier = Modifier.size(28.dp)
+                                            )
+                                            Text(
+                                                text = game.displayName,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        Spacer(modifier = Modifier.height(spacing.xs))
-
-        if (uiState.filteredGames.isEmpty()) {
-            EmptyStateCard(
-                title = if (uiState.favoritesOnly) "No Favorite Games Yet" else "No Matching Games",
-                description = if (uiState.favoritesOnly) {
-                    "Tap the heart icon on any game card to pin it here for quick offline access."
+                if (uiState.filteredGames.isEmpty()) {
+                    item(key = "games_empty", span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyStateCard(
+                            title = if (uiState.favoritesOnly) "No Favorite Games Yet" else "No Matching Games",
+                            description = if (uiState.favoritesOnly) {
+                                "Tap the heart icon on any game card to pin it here for quick offline access."
+                            } else {
+                                "Try clearing your search or choosing a different category or player count."
+                            },
+                            icon = if (uiState.favoritesOnly) Icons.Rounded.FavoriteBorder else Icons.Rounded.SearchOff,
+                            actionLabel = "Reset Filters",
+                            onActionClick = { onEvent(GamesUiEvent.ClearFilters) },
+                            modifier = Modifier.padding(top = spacing.md)
+                        )
+                    }
                 } else {
-                    "Try clearing your search or choosing a different category or player count."
-                },
-                icon = if (uiState.favoritesOnly) Icons.Rounded.FavoriteBorder else Icons.Rounded.SearchOff,
-                actionLabel = "Reset Filters",
-                onActionClick = { onEvent(GamesUiEvent.ClearFilters) },
-                modifier = Modifier.padding(top = spacing.md)
-            )
-        } else {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val columns = if (maxWidth >= 640.dp) 2 else 1
-                val gridState = rememberLazyGridState()
-                LaunchedEffect(
-                    uiState.searchQuery,
-                    uiState.selectedCategory,
-                    uiState.selectedPlayerCount,
-                    uiState.favoritesOnly
-                ) {
-                    gridState.scrollToItem(0)
-                }
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    state = gridState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("games_catalog_grid"),
-                    contentPadding = PaddingValues(bottom = spacing.lg, top = spacing.xs),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
-                ) {
                     items(uiState.filteredGames, key = { it.id.stableKey }) { game ->
                         GameCatalogCard(
                             game = game,
@@ -274,6 +276,13 @@ fun GamesScreen(
                 }
             }
         }
+        AdBannerSlot(
+            isEligible = uiState.showBannerAd,
+            placement = AdPlacement.GAMES_CATALOG_BANNER,
+            adUnitId = uiState.bannerAdUnitId,
+            isTestAd = uiState.isTestAd,
+            modifier = Modifier.padding(top = spacing.xs, bottom = spacing.xs)
+        )
     }
 }
 

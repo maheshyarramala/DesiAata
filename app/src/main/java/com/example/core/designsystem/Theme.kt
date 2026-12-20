@@ -6,10 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import com.example.core.model.ThemePreference
+import com.example.domain.monetization.BoardTheme
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun DesiAataTheme(
     themePreference: ThemePreference = ThemePreference.DARK,
+    boardTheme: BoardTheme = BoardTheme.CLASSIC_TEAK,
     content: @Composable () -> Unit
 ) {
     val useDarkTheme = when (themePreference) {
@@ -19,7 +22,16 @@ fun DesiAataTheme(
     }
 
     val colorScheme = if (useDarkTheme) DesiDarkColorScheme else DesiLightColorScheme
-    val extendedColors = if (useDarkTheme) DarkExtendedColors else LightExtendedColors
+    val baseExtendedColors = if (useDarkTheme) DarkExtendedColors else LightExtendedColors
+    val extendedColors = if (boardTheme == BoardTheme.CLASSIC_TEAK) {
+        baseExtendedColors
+    } else {
+        baseExtendedColors.copy(
+            boardWoodDark = Color(boardTheme.darkWoodHex),
+            boardWoodLight = Color(boardTheme.lightWoodHex),
+            boardInlayLine = Color(boardTheme.inlayHex)
+        )
+    }
 
     CompositionLocalProvider(
         LocalDesiExtendedColors provides extendedColors,

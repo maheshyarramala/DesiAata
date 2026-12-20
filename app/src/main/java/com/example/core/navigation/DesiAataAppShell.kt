@@ -38,6 +38,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -66,6 +70,7 @@ import com.example.feature.history.MatchHistoryRouteScreen
 import com.example.feature.home.HomeRouteScreen
 import com.example.feature.leaderboard.LeaderboardRouteScreen
 import com.example.feature.onboarding.OnboardingRouteScreen
+import com.example.feature.premium.PremiumRouteScreen
 import com.example.feature.profile.ProfileRouteScreen
 import com.example.feature.pulimeka.intro.PuliMekaIntroRouteScreen
 import com.example.feature.pulimeka.play.PuliMekaPlayRouteScreen
@@ -92,6 +97,8 @@ fun DesiAataAppShell(
     val activeUnlockBanner by shellViewModel.currentBanner.collectAsStateWithLifecycle()
     val hasCompletedOnboarding by shellViewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
     val animationsEnabled by shellViewModel.animationsEnabled.collectAsStateWithLifecycle()
+    val hostContext = LocalContext.current
+    val hostActivity = hostContext.findHostActivity()
     var onboardingRedirected by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(hasCompletedOnboarding) {
@@ -106,6 +113,23 @@ fun DesiAataAppShell(
 
     val isTopLevelRoute = TopLevelDestination.entries.any { destination ->
         currentDestination?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
+    }
+
+    LaunchedEffect(currentDestination) {
+        val isGameplay = currentDestination?.hierarchy?.any {
+            it.hasRoute(PuliMekaPlayRoute::class) || it.hasRoute(TraditionalGamePlayRoute::class)
+        } == true
+        val isTutorial = currentDestination?.hierarchy?.any {
+            it.hasRoute(TutorialRoute::class) || it.hasRoute(OnboardingRoute::class)
+        } == true
+        val isTournament = currentDestination?.hierarchy?.any {
+            it.hasRoute(TournamentDetailRoute::class)
+        } == true
+        shellViewModel.updateAdScreenContext(
+            isGameplay = isGameplay,
+            isTutorial = isTutorial,
+            isTournamentRound = isTournament
+        )
     }
 
     val navigateToTab: (TopLevelDestination) -> Unit = { destination ->
@@ -328,6 +352,9 @@ fun DesiAataAppShell(
                                     onNavigateToSeries = {
                                         navController.navigate(SeriesHubRoute)
                                     },
+                                    onNavigateToPremium = {
+                                        navController.navigate(PremiumRoute)
+                                    },
                                     onOpenMatchDetail = openMatchDetail
                                 )
                             }
@@ -363,11 +390,17 @@ fun DesiAataAppShell(
                                     onOpenMatchHistory = { navController.navigate(MatchHistoryRoute) },
                                     onOpenLeaderboard = { navigateToTab(TopLevelDestination.LEADERBOARD) },
                                     onReplayOnboarding = { navController.navigate(OnboardingRoute) },
-                                    onOpenDataBackup = { navController.navigate(DataBackupRoute) }
+                                    onOpenDataBackup = { navController.navigate(DataBackupRoute) },
+                                    onOpenPremium = { navController.navigate(PremiumRoute) }
                                 )
                             }
                             composable<DataBackupRoute> {
                                 DataBackupRouteScreen(
+                                    onBackClick = { navController.popBackStack() }
+                                )
+                            }
+                            composable<PremiumRoute> {
+                                PremiumRouteScreen(
                                     onBackClick = { navController.popBackStack() }
                                 )
                             }
@@ -441,6 +474,15 @@ fun DesiAataAppShell(
                             composable<PuliMekaPlayRoute> {
                                 PuliMekaPlayRouteScreen(
                                     onExitToOverview = { navController.popBackStack() },
+                                    onCompletedExit = {
+                                        val isTournament = navController.previousBackStackEntry?.destination
+                                            ?.hasRoute(TournamentDetailRoute::class) == true
+                                        shellViewModel.onCompletedMatchResultsExit(
+                                            activity = hostActivity,
+                                            isTournamentMatch = isTournament,
+                                            onComplete = { navController.popBackStack() }
+                                        )
+                                    },
                                     onOpenReplay = { matchId ->
                                         navController.navigate(PuliMekaReplayRoute(matchId = matchId)) {
                                             popUpTo<PuliMekaPlayRoute> { inclusive = true }
@@ -503,6 +545,15 @@ fun DesiAataAppShell(
                             composable<TraditionalGamePlayRoute> {
                                 TraditionalPlayRouteScreen(
                                     onExitToOverview = { navController.popBackStack() },
+                                    onCompletedExit = {
+                                        val isTournament = navController.previousBackStackEntry?.destination
+                                            ?.hasRoute(TournamentDetailRoute::class) == true
+                                        shellViewModel.onCompletedMatchResultsExit(
+                                            activity = hostActivity,
+                                            isTournamentMatch = isTournament,
+                                            onComplete = { navController.popBackStack() }
+                                        )
+                                    },
                                     onOpenReplay = { gameIdKey, matchId ->
                                         navController.navigate(
                                             TraditionalGameReplayRoute(
@@ -627,4 +678,10 @@ fun DesiAataAppShell(
             )
         }
     }
+}
+
+private tailrec fun Context.findHostActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findHostActivity()
+    else -> null
 }

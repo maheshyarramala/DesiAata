@@ -90,11 +90,16 @@ class DesiAataUiAndNavigationTest {
     @Test
     fun `games directory displays all eight games supports detail and back navigation`() {
         composeTestRule.onNodeWithTag("nav_games").performClick()
-        waitForTag("game_card_PULI_MEKA")
+        waitForTag("games_catalog_grid")
+        composeTestRule.onNodeWithTag("games_catalog_grid")
+            .performScrollToNode(hasTestTag("game_card_PULI_MEKA"))
         composeTestRule.onNodeWithTag("game_card_PULI_MEKA").assertIsDisplayed()
 
+        composeTestRule.onNodeWithTag("games_catalog_grid")
+            .performScrollToNode(hasTestTag("games_search_input"))
         composeTestRule.onNodeWithTag("games_search_input").performTextInput("Alquerque")
-        waitForTag("game_card_ALQUERQUE")
+        composeTestRule.onNodeWithTag("games_catalog_grid")
+            .performScrollToNode(hasTestTag("game_card_ALQUERQUE"))
         composeTestRule.onNodeWithTag("game_card_ALQUERQUE").performClick()
         waitForTag("traditional_play_offline_button")
 
@@ -103,11 +108,14 @@ class DesiAataUiAndNavigationTest {
 
         // Navigate back to Games
         composeTestRule.onNodeWithTag("traditional_intro_back_button").performClick()
-        waitForTag("games_search_clear_button")
+        waitForTag("games_catalog_grid")
+        composeTestRule.onNodeWithTag("games_catalog_grid")
+            .performScrollToNode(hasTestTag("games_search_clear_button"))
 
         // Clear search and verify Puli Meka opens its Intro Screen
         composeTestRule.onNodeWithTag("games_search_clear_button").performClick()
-        waitForTag("game_card_PULI_MEKA")
+        composeTestRule.onNodeWithTag("games_catalog_grid")
+            .performScrollToNode(hasTestTag("game_card_PULI_MEKA"))
         composeTestRule.onNodeWithTag("game_card_PULI_MEKA").performClick()
         waitForTag("puli_meka_play_offline_button")
         composeTestRule.onNodeWithTag("puli_meka_play_offline_button").assertIsDisplayed()

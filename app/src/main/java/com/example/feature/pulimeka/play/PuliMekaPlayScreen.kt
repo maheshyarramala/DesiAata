@@ -70,6 +70,7 @@ import com.example.domain.game.games.pulimeka.PuliMekaRuleset
 fun PuliMekaPlayRouteScreen(
     onExitToOverview: () -> Unit,
     onOpenReplay: (String) -> Unit,
+    onCompletedExit: () -> Unit = onExitToOverview,
     viewModel: PuliMekaPlayViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -87,7 +88,7 @@ fun PuliMekaPlayRouteScreen(
         onEvent = viewModel::onEvent,
         onConfirmExit = { viewModel.saveAndExit(onExitToOverview) },
         onOpenReplay = onOpenReplay,
-        onDirectExitAfterComplete = onExitToOverview
+        onDirectExitAfterComplete = onCompletedExit
     )
 }
 

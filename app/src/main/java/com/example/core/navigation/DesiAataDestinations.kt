@@ -116,6 +116,9 @@ data object QuickMatchRoute : DesiAataRoute
 @Serializable
 data object DataBackupRoute : DesiAataRoute
 
+@Serializable
+data object PremiumRoute : DesiAataRoute
+
 enum class TopLevelDestination(
     val route: DesiAataRoute,
     val label: String,

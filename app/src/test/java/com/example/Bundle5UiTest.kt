@@ -130,9 +130,12 @@ class Bundle5UiTest {
         composeTestRule.onNodeWithTag("traditional_intro_back_button").performClick()
 
         // Open Snakes & Ladders Setup and verify Fair Automated Opponent notice
-        waitForTag("games_search_input")
+        waitForTag("games_catalog_grid")
+        composeTestRule.onNodeWithTag("games_catalog_grid")
+            .performScrollToNode(hasTestTag("games_search_input"))
         composeTestRule.onNodeWithTag("games_search_input").performTextInput("Snakes")
-        waitForTag("game_card_SNAKES_AND_LADDERS")
+        composeTestRule.onNodeWithTag("games_catalog_grid")
+            .performScrollToNode(hasTestTag("game_card_SNAKES_AND_LADDERS"))
         composeTestRule.onNodeWithTag("game_card_SNAKES_AND_LADDERS").performClick()
         waitForTag("traditional_play_offline_button")
         composeTestRule.onNodeWithTag("traditional_play_offline_button").performClick()

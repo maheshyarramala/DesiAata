@@ -7,7 +7,11 @@ import com.example.core.model.PlayerAvatar
 import com.example.core.model.PlayerProfile
 import com.example.core.model.UserPreferences
 import com.example.core.monetization.SubscriptionRepository
+import com.example.data.ads.AdsManager
+import com.example.data.billing.BillingManager
 import com.example.domain.achievements.AchievementRepository
+import com.example.domain.monetization.BillingRestoreOutcome
+import com.example.domain.monetization.FeatureEntitlementMatrix
 import com.example.domain.player.PlayerRepository
 import com.example.domain.statistics.StatisticsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,7 +31,9 @@ class ProfileViewModel @Inject constructor(
     private val playerRepository: PlayerRepository,
     private val statisticsRepository: StatisticsRepository,
     private val achievementRepository: AchievementRepository,
-    subscriptionRepository: SubscriptionRepository
+    subscriptionRepository: SubscriptionRepository,
+    private val billingManager: BillingManager,
+    private val adsManager: AdsManager
 ) : ViewModel() {
 
     private val isEditingNickname = MutableStateFlow(false)
@@ -78,8 +84,10 @@ class ProfileViewModel @Inject constructor(
     }.flatMapLatest { overlay ->
         combine(
             statisticsRepository.observePlayerStatistics(overlay.player.playerId),
-            achievementRepository.observeAchievementsForPlayer(overlay.player.playerId)
-        ) { stats, achievements ->
+            achievementRepository.observeAchievementsForPlayer(overlay.player.playerId),
+            billingManager.entitlement,
+            adsManager.consentState
+        ) { stats, achievements, entitlement, consent ->
             ProfileUiState(
                 isLoading = false,
                 playerProfile = overlay.player,
@@ -89,6 +97,8 @@ class ProfileViewModel @Inject constructor(
                 unlockedAchievementCount = achievements.count { it.isUnlocked },
                 totalAchievementCount = achievements.size.coerceAtLeast(22),
                 membershipPlans = subscriptionRepository.getAvailablePlans(),
+                entitlement = entitlement,
+                consentState = consent,
                 nicknameDraft = if (overlay.editing) overlay.draft else overlay.player.nickname,
                 isEditingNickname = overlay.editing,
                 showCreateProfileDialog = overlay.dialog.showCreate,
@@ -157,6 +167,15 @@ class ProfileViewModel @Inject constructor(
                 }
             }
             ProfileUiEvent.OpenCreateProfileDialog -> {
+                val state = uiState.value
+                val allowed = FeatureEntitlementMatrix.canCreateAdditionalProfile(
+                    existingProfileCount = state.allProfiles.size,
+                    entitlement = state.entitlement
+                )
+                if (!allowed) {
+                    statusMessage.value = "Free plan supports up to ${FeatureEntitlementMatrix.FREE_LOCAL_PROFILE_LIMIT} local profiles. Your existing profiles stay fully unlocked; upgrade to Premium for unlimited profiles."
+                    return
+                }
                 createNicknameDraft.value = ""
                 createAvatarDraft.value = PlayerAvatar.ROYAL_ELEPHANT
                 createColorDraft.value = "PEACOCK_TEAL"
@@ -268,6 +287,41 @@ class ProfileViewModel @Inject constructor(
                     } else {
                         "${event.language.displayName} translations are scheduled for a future update. English remains active."
                     }
+                }
+            }
+            ProfileUiEvent.RestorePurchases -> {
+                viewModelScope.launch {
+                    statusMessage.value = when (val res = billingManager.restorePurchases()) {
+                        is BillingRestoreOutcome.Restored -> if (res.snapshot.isPremiumActive) {
+                            "Restored ${res.snapshot.activePlan.displayName}."
+                        } else {
+                            "Subscription status: ${res.snapshot.effectiveState.displayLabel}."
+                        }
+                        BillingRestoreOutcome.NothingToRestore ->
+                            "No active Google Play subscription found for this account."
+                        is BillingRestoreOutcome.Error -> res.error.userMessage
+                    }
+                }
+            }
+            is ProfileUiEvent.OpenPrivacyChoices -> {
+                viewModelScope.launch {
+                    val updated = adsManager.openPrivacyOptions(event.activity)
+                    statusMessage.value = if (updated.canRequestAds) {
+                        "Privacy preferences updated."
+                    } else {
+                        "Ad consent withdrawn or unavailable."
+                    }
+                }
+            }
+            is ProfileUiEvent.SelectBoardTheme -> {
+                val now = System.currentTimeMillis()
+                if (FeatureEntitlementMatrix.isBoardThemeUnlocked(event.theme, uiState.value.entitlement, now)) {
+                    viewModelScope.launch {
+                        billingManager.selectBoardTheme(event.theme)
+                        statusMessage.value = "Board theme set to ${event.theme.displayName}."
+                    }
+                } else {
+                    statusMessage.value = "${event.theme.displayName} is unlocked with Premium or via a 24-hour ad preview."
                 }
             }
             ProfileUiEvent.DismissStatusMessage -> {

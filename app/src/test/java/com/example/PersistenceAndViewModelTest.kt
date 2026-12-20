@@ -195,7 +195,32 @@ class PersistenceAndViewModelTest {
         val mockStatsRepository = mockk<com.example.domain.statistics.StatisticsRepository>()
         every { mockStatsRepository.observeMatchHistory(any()) } returns flowOf(emptyList())
 
-        val viewModel = GamesViewModel(mockGameRepository, mockPlayerRepository, mockStatsRepository)
+        val mockEntitlementRepo = mockk<com.example.domain.monetization.PlayEntitlementRepository>()
+        every { mockEntitlementRepo.entitlement } returns kotlinx.coroutines.flow.MutableStateFlow(
+            com.example.domain.monetization.EntitlementSnapshot()
+        )
+        val mockAdsManager = mockk<com.example.data.ads.AdsManager>()
+        every { mockAdsManager.consentState } returns kotlinx.coroutines.flow.MutableStateFlow(
+            com.example.domain.ads.ConsentState()
+        )
+        every { mockAdsManager.adConfig } returns com.example.domain.ads.AdConfig(
+            useTestIds = true,
+            bannerUnitId = com.example.domain.ads.AdConfig.OFFICIAL_TEST_BANNER_ID,
+            interstitialUnitId = com.example.domain.ads.AdConfig.OFFICIAL_TEST_INTERSTITIAL_ID,
+            rewardedUnitId = com.example.domain.ads.AdConfig.OFFICIAL_TEST_REWARDED_ID
+        )
+        every { mockAdsManager.evaluateBannerEligibility(any()) } returns
+            com.example.domain.ads.AdEligibilityResult.Blocked(
+                com.example.domain.ads.BlockedReason.CONSENT_REQUIRED_OR_UNAVAILABLE
+            )
+
+        val viewModel = GamesViewModel(
+            mockGameRepository,
+            mockPlayerRepository,
+            mockStatsRepository,
+            mockEntitlementRepo,
+            mockAdsManager
+        )
         val collectJob = launch(testDispatcher) { viewModel.uiState.collect {} }
 
         assertEquals(8, viewModel.uiState.value.filteredGames.size)

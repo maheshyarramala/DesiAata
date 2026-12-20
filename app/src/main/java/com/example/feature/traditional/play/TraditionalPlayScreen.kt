@@ -75,6 +75,7 @@ import com.example.feature.traditional.boards.TraditionalRollTray
 fun TraditionalPlayRouteScreen(
     onExitToOverview: () -> Unit,
     onOpenReplay: (gameIdKey: String, matchId: String) -> Unit,
+    onCompletedExit: () -> Unit = onExitToOverview,
     viewModel: TraditionalPlayViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -92,7 +93,7 @@ fun TraditionalPlayRouteScreen(
         onEvent = viewModel::onEvent,
         onConfirmExit = { viewModel.saveAndExit(onExitToOverview) },
         onOpenReplay = onOpenReplay,
-        onDirectExitAfterComplete = onExitToOverview
+        onDirectExitAfterComplete = onCompletedExit
     )
 }
 

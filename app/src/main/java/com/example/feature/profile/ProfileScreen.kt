@@ -35,8 +35,10 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -84,6 +86,13 @@ import com.example.core.model.DeleteProfileMode
 import com.example.core.model.PlayerAvatar
 import com.example.core.model.PlayerProfile
 import com.example.core.model.ThemePreference
+import com.example.domain.monetization.ProductCatalog
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 
 private val PROFILE_COLOR_TOKENS = listOf(
@@ -103,6 +112,7 @@ fun ProfileRouteScreen(
     onOpenLeaderboard: () -> Unit = {},
     onReplayOnboarding: () -> Unit = {},
     onOpenDataBackup: () -> Unit = {},
+    onOpenPremium: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -114,7 +124,8 @@ fun ProfileRouteScreen(
         onOpenMatchHistory = onOpenMatchHistory,
         onOpenLeaderboard = onOpenLeaderboard,
         onReplayOnboarding = onReplayOnboarding,
-        onOpenDataBackup = onOpenDataBackup
+        onOpenDataBackup = onOpenDataBackup,
+        onOpenPremium = onOpenPremium
     )
 }
 
@@ -129,6 +140,7 @@ fun ProfileScreen(
     onOpenLeaderboard: () -> Unit = {},
     onReplayOnboarding: () -> Unit = {},
     onOpenDataBackup: () -> Unit = {},
+    onOpenPremium: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (uiState.isLoading) {
@@ -142,6 +154,8 @@ fun ProfileScreen(
 
     val spacing = DesiAataThemeTokens.spacing
     val extended = DesiAataThemeTokens.colors
+    val context = LocalContext.current
+    val activity = context.findProfileActivity()
     val profile = uiState.playerProfile
     val prefs = uiState.preferences
     val stats = uiState.statistics
@@ -813,7 +827,125 @@ fun ProfileScreen(
             }
         }
 
-        // Privacy
+        // Subscription & Premium (Bundle 9)
+        item {
+            OutlinedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_subscription_card"),
+                shape = MaterialTheme.shapes.medium
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.WorkspacePremium,
+                                contentDescription = null,
+                                tint = extended.goldAccent
+                            )
+                            Text(
+                                text = "Subscription",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        StatusPill(
+                            text = uiState.entitlement.effectiveState.displayLabel,
+                            containerColor = if (uiState.entitlement.isPremiumActive) {
+                                extended.successContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            contentColor = if (uiState.entitlement.isPremiumActive) {
+                                extended.onSuccessContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                    Text(
+                        text = if (uiState.entitlement.isPremiumActive) {
+                            "Plan: ${uiState.entitlement.activePlan.displayName} • Ad-free, all board themes & unlimited profiles."
+                        } else {
+                            "Plan: Free Heritage • All 8 offline games included. Upgrade for ad-free play, all board themes & unlimited profiles."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (uiState.entitlement.isOfflineGraceApplied) {
+                        Text(
+                            text = "Offline mode: using cached verified subscription status.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = extended.goldAccent
+                        )
+                    }
+                    Button(
+                        onClick = onOpenPremium,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("profile_open_premium_button")
+                    ) {
+                        Text(
+                            text = if (uiState.entitlement.isPremiumActive) {
+                                "View Plan & Board Themes"
+                            } else {
+                                "Upgrade to Premium"
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { onEvent(ProfileUiEvent.RestorePurchases) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("profile_restore_purchases_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Restore,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Restore", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val url = ProductCatalog.buildManageSubscriptionsUrl(
+                                    packageName = context.packageName,
+                                    productId = uiState.entitlement.productId
+                                )
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("profile_manage_subscription_button")
+                        ) {
+                            Text("Manage", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Privacy & Ad Consent Choices
         item {
             OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -838,10 +970,21 @@ fun ProfileScreen(
                         )
                     }
                     Text(
-                        text = "DesiAata runs 100% offline. No account registration, no analytics trackers, and no network permissions are used. Your profiles, achievements, preferences, and match records stay privately inside local Room and DataStore storage.",
+                        text = "All 8 games, AI opponents, profiles, achievements, and match logs stay privately on your device inside local Room and DataStore storage. Internet access is used only for optional Google Play Billing subscriptions and consent-gated ads (free tier).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (uiState.consentState.privacyOptionsRequired && activity != null) {
+                        OutlinedButton(
+                            onClick = { onEvent(ProfileUiEvent.OpenPrivacyChoices(activity)) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("profile_privacy_choices_button")
+                        ) {
+                            Text("Ad Privacy Choices")
+                        }
+                    }
                 }
             }
         }
@@ -1102,4 +1245,10 @@ private fun PreferenceSwitchRow(
             modifier = Modifier.testTag(testTag)
         )
     }
+}
+
+private tailrec fun Context.findProfileActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findProfileActivity()
+    else -> null
 }

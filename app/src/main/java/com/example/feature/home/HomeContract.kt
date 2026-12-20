@@ -8,6 +8,7 @@ import com.example.core.model.PlayerStatistics
 import com.example.domain.achievements.PlayerAchievement
 import com.example.domain.game.TraditionalSavedMatch
 import com.example.domain.game.games.pulimeka.PuliMekaSavedMatch
+import com.example.domain.monetization.EntitlementSnapshot
 
 data class HomeUiState(
     val isLoading: Boolean = true,
@@ -23,6 +24,10 @@ data class HomeUiState(
     val totalAchievementCount: Int = 22,
     val nextAchievement: PlayerAchievement? = null,
     val membershipPlans: List<MembershipTier> = emptyList(),
+    val entitlement: EntitlementSnapshot = EntitlementSnapshot(),
+    val showBannerAd: Boolean = false,
+    val bannerAdUnitId: String = "",
+    val isTestAd: Boolean = true,
     val dailyChallengeTitle: String = "Puli Meka: Three-Tiger Trap",
     val dailyChallengeSubtitle: String = "All 8 traditional boards are playable offline with AI opponents; daily puzzle packs unlock in future updates."
 )

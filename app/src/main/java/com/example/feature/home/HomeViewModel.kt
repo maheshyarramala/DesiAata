@@ -3,10 +3,13 @@ package com.example.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.monetization.SubscriptionRepository
+import com.example.data.ads.AdsManager
 import com.example.domain.achievements.AchievementRepository
+import com.example.domain.ads.AdPlacement
 import com.example.domain.game.GameRepository
 import com.example.domain.game.TraditionalMatchRepository
 import com.example.domain.game.games.pulimeka.PuliMekaMatchRepository
+import com.example.domain.monetization.PlayEntitlementRepository
 import com.example.domain.player.PlayerRepository
 import com.example.domain.statistics.StatisticsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,7 +32,9 @@ class HomeViewModel @Inject constructor(
     private val achievementRepository: AchievementRepository,
     private val puliMekaMatchRepository: PuliMekaMatchRepository,
     private val traditionalMatchRepository: TraditionalMatchRepository,
-    subscriptionRepository: SubscriptionRepository
+    subscriptionRepository: SubscriptionRepository,
+    entitlementRepository: PlayEntitlementRepository,
+    adsManager: AdsManager
 ) : ViewModel() {
 
     private val refreshTrigger = MutableStateFlow(0)
@@ -54,17 +59,26 @@ class HomeViewModel @Inject constructor(
         Triple(player, featured, allGames)
     }.flatMapLatest { (player, featured, allGames) ->
         combine(
-            statisticsRepository.observePlayerStatistics(player.playerId),
-            statisticsRepository.observeMatchHistory(player.playerId),
-            achievementRepository.observeAchievementsForPlayer(player.playerId),
-            puliMekaMatchRepository.observeActiveMatch(),
-            traditionalMatchRepository.observeLatestActiveMatch()
-        ) { stats, matches, achievements, activePuliMeka, activeTraditional ->
+            combine(
+                statisticsRepository.observePlayerStatistics(player.playerId),
+                statisticsRepository.observeMatchHistory(player.playerId),
+                achievementRepository.observeAchievementsForPlayer(player.playerId)
+            ) { stats, matches, achievements -> Triple(stats, matches, achievements) },
+            combine(
+                puliMekaMatchRepository.observeActiveMatch(),
+                traditionalMatchRepository.observeLatestActiveMatch()
+            ) { activePm, activeTrad -> activePm to activeTrad },
+            combine(
+                entitlementRepository.entitlement,
+                adsManager.consentState
+            ) { ent, consent -> ent to consent }
+        ) { (stats, matches, achievements), (activePuliMeka, activeTraditional), (entitlement, _) ->
             val unlocked = achievements.count { it.isUnlocked }
             val nextMilestone = achievements
                 .filter { !it.isUnlocked }
                 .maxByOrNull { it.progressFraction }
                 ?: achievements.firstOrNull { it.isUnlocked }
+            val bannerEligible = adsManager.evaluateBannerEligibility(AdPlacement.HOME_BANNER).isEligible
 
             HomeUiState(
                 isLoading = false,
@@ -78,7 +92,11 @@ class HomeViewModel @Inject constructor(
                 unlockedAchievementCount = unlocked,
                 totalAchievementCount = achievements.size.coerceAtLeast(22),
                 nextAchievement = nextMilestone,
-                membershipPlans = subscriptionRepository.getAvailablePlans()
+                membershipPlans = subscriptionRepository.getAvailablePlans(),
+                entitlement = entitlement,
+                showBannerAd = bannerEligible,
+                bannerAdUnitId = adsManager.adConfig.unitIdFor(AdPlacement.HOME_BANNER),
+                isTestAd = adsManager.adConfig.useTestIds
             )
         }
     }.catch { throwable ->

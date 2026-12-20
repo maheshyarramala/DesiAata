@@ -258,6 +258,85 @@ class PreferencesDataSource @Inject constructor(
         }
     }
 
+    // --- Bundle 9: Entitlement cache, Board Theme & Ad Pacing ---
+
+    val cachedEntitlement: Flow<com.example.domain.monetization.CachedEntitlement> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { prefs ->
+            val stateName = prefs[KEY_ENTITLEMENT_STATE]
+            val parsedState = com.example.domain.monetization.EntitlementState.entries
+                .firstOrNull { it.name == stateName }
+                ?: com.example.domain.monetization.EntitlementState.FREE
+            com.example.domain.monetization.CachedEntitlement(
+                state = parsedState,
+                productId = prefs[KEY_ENTITLEMENT_PRODUCT_ID]?.takeIf { it.isNotBlank() },
+                lastVerifiedEpochMs = prefs[KEY_ENTITLEMENT_VERIFIED_MS] ?: 0L,
+                expiryEpochMs = prefs[KEY_ENTITLEMENT_EXPIRY_MS] ?: 0L,
+                autoRenewing = prefs[KEY_ENTITLEMENT_AUTO_RENEW] ?: false,
+                pendingAcknowledgement = prefs[KEY_ENTITLEMENT_PENDING_ACK] ?: false,
+                selectedBoardThemeKey = prefs[KEY_BOARD_THEME]
+                    ?: com.example.domain.monetization.BoardTheme.CLASSIC_TEAK.storageKey,
+                temporaryThemeUnlockKey = prefs[KEY_TEMP_THEME_KEY]?.takeIf { it.isNotBlank() },
+                temporaryThemeUnlockExpiryMs = prefs[KEY_TEMP_THEME_EXPIRY_MS] ?: 0L
+            )
+        }
+
+    suspend fun getCachedEntitlement(): com.example.domain.monetization.CachedEntitlement =
+        cachedEntitlement.first()
+
+    suspend fun saveCachedEntitlement(cached: com.example.domain.monetization.CachedEntitlement) {
+        dataStore.edit { prefs ->
+            prefs[KEY_ENTITLEMENT_STATE] = cached.state.name
+            prefs[KEY_ENTITLEMENT_PRODUCT_ID] = cached.productId.orEmpty()
+            prefs[KEY_ENTITLEMENT_VERIFIED_MS] = cached.lastVerifiedEpochMs
+            prefs[KEY_ENTITLEMENT_EXPIRY_MS] = cached.expiryEpochMs
+            prefs[KEY_ENTITLEMENT_AUTO_RENEW] = cached.autoRenewing
+            prefs[KEY_ENTITLEMENT_PENDING_ACK] = cached.pendingAcknowledgement
+        }
+    }
+
+    suspend fun saveSelectedBoardTheme(themeKey: String) {
+        dataStore.edit { prefs -> prefs[KEY_BOARD_THEME] = themeKey }
+    }
+
+    suspend fun saveTemporaryThemeUnlock(themeKey: String, expiryEpochMs: Long) {
+        dataStore.edit { prefs ->
+            prefs[KEY_TEMP_THEME_KEY] = themeKey
+            prefs[KEY_TEMP_THEME_EXPIRY_MS] = expiryEpochMs
+        }
+    }
+
+    suspend fun getLastInterstitialShownEpochMs(): Long =
+        dataStore.data.catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+            .map { it[KEY_LAST_INTERSTITIAL_MS] ?: 0L }
+            .first()
+
+    suspend fun setLastInterstitialShownEpochMs(epochMs: Long) {
+        dataStore.edit { prefs -> prefs[KEY_LAST_INTERSTITIAL_MS] = epochMs }
+    }
+
+    suspend fun getCompletedMatchesSinceInterstitial(): Int =
+        dataStore.data.catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+            .map { it[KEY_MATCHES_SINCE_INTERSTITIAL] ?: 0 }
+            .first()
+
+    suspend fun setCompletedMatchesSinceInterstitial(count: Int) {
+        dataStore.edit { prefs -> prefs[KEY_MATCHES_SINCE_INTERSTITIAL] = count.coerceAtLeast(0) }
+    }
+
+    suspend fun getClaimedRewardIds(): Set<String> =
+        dataStore.data.catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+            .map { it[KEY_CLAIMED_REWARD_IDS] ?: emptySet() }
+            .first()
+
+    suspend fun addClaimedRewardId(rewardId: String) {
+        dataStore.edit { prefs ->
+            val current = prefs[KEY_CLAIMED_REWARD_IDS] ?: emptySet()
+            // Keep bounded history so preferences never grow unbounded.
+            prefs[KEY_CLAIMED_REWARD_IDS] = (current + rewardId).toList().takeLast(50).toSet()
+        }
+    }
+
     companion object {
         const val DEFAULT_PLAYER_ID = "local_player_primary"
         private val KEY_ACTIVE_PLAYER_ID = stringPreferencesKey("active_player_id")
@@ -284,6 +363,18 @@ class PreferencesDataSource @Inject constructor(
         private val KEY_LAST_BACKUP_INTERNAL_PATH = stringPreferencesKey("last_backup_internal_path")
         private val KEY_BACKUP_REMINDER_ENABLED = booleanPreferencesKey("backup_reminder_enabled")
         private val KEY_BACKUP_REMINDER_DAYS = intPreferencesKey("backup_reminder_days")
+        private val KEY_ENTITLEMENT_STATE = stringPreferencesKey("b9_entitlement_state")
+        private val KEY_ENTITLEMENT_PRODUCT_ID = stringPreferencesKey("b9_entitlement_product_id")
+        private val KEY_ENTITLEMENT_VERIFIED_MS = longPreferencesKey("b9_entitlement_verified_ms")
+        private val KEY_ENTITLEMENT_EXPIRY_MS = longPreferencesKey("b9_entitlement_expiry_ms")
+        private val KEY_ENTITLEMENT_AUTO_RENEW = booleanPreferencesKey("b9_entitlement_auto_renew")
+        private val KEY_ENTITLEMENT_PENDING_ACK = booleanPreferencesKey("b9_entitlement_pending_ack")
+        private val KEY_BOARD_THEME = stringPreferencesKey("b9_selected_board_theme")
+        private val KEY_TEMP_THEME_KEY = stringPreferencesKey("b9_temp_theme_unlock_key")
+        private val KEY_TEMP_THEME_EXPIRY_MS = longPreferencesKey("b9_temp_theme_unlock_expiry_ms")
+        private val KEY_LAST_INTERSTITIAL_MS = longPreferencesKey("b9_last_interstitial_ms")
+        private val KEY_MATCHES_SINCE_INTERSTITIAL = intPreferencesKey("b9_matches_since_interstitial")
+        private val KEY_CLAIMED_REWARD_IDS = stringSetPreferencesKey("b9_claimed_reward_ids")
         private fun tutorialKey(gameIdKey: String) = stringPreferencesKey("tutorial_progress_$gameIdKey")
     }
 }

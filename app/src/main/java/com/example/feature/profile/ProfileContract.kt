@@ -8,6 +8,9 @@ import com.example.core.model.PlayerProfile
 import com.example.core.model.PlayerStatistics
 import com.example.core.model.ThemePreference
 import com.example.core.model.UserPreferences
+import com.example.domain.ads.ConsentState
+import com.example.domain.monetization.BoardTheme
+import com.example.domain.monetization.EntitlementSnapshot
 
 data class ProfileUiState(
     val isLoading: Boolean = true,
@@ -19,6 +22,8 @@ data class ProfileUiState(
     val unlockedAchievementCount: Int = 0,
     val totalAchievementCount: Int = 22,
     val membershipPlans: List<MembershipTier> = emptyList(),
+    val entitlement: EntitlementSnapshot = EntitlementSnapshot(),
+    val consentState: ConsentState = ConsentState(),
     val nicknameDraft: String = "",
     val isEditingNickname: Boolean = false,
     val showCreateProfileDialog: Boolean = false,
@@ -58,5 +63,8 @@ sealed interface ProfileUiEvent {
     data class ToggleConfirmExit(val enabled: Boolean) : ProfileUiEvent
     data class ToggleConfirmRestart(val enabled: Boolean) : ProfileUiEvent
     data class SelectLanguage(val language: AppLanguage) : ProfileUiEvent
+    data object RestorePurchases : ProfileUiEvent
+    data class OpenPrivacyChoices(val activity: android.app.Activity) : ProfileUiEvent
+    data class SelectBoardTheme(val theme: BoardTheme) : ProfileUiEvent
     data object DismissStatusMessage : ProfileUiEvent
 }

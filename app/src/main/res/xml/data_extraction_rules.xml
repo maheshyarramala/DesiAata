@@ -1,19 +1,14 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <!-- Exclude temporary export files and local .desiaata archives from cloud auto-backup -->
+        <exclude domain="file" path="backups/" />
+        <exclude domain="external" path="." />
+        <!-- Keep user-authored local database records backed up cleanly -->
+        <include domain="database" path="desiaata_local.db" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="file" path="backups/" />
+        <include domain="database" path="desiaata_local.db" />
     </device-transfer>
-    -->
 </data-extraction-rules>
