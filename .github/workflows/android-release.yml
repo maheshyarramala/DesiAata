@@ -79,7 +79,9 @@ jobs:
         env:
           DESIAATA_PRIVACY_POLICY_URL: ${{ vars.DESIAATA_PRIVACY_POLICY_URL }}
           DESIAATA_TERMS_URL: ${{ vars.DESIAATA_TERMS_URL }}
-        run: ./gradlew :app:assembleDebug :app:compileReleaseKotlin --stacktrace
+        run: |
+          ./gradlew :app:assembleDebug --stacktrace
+          ./gradlew :app:compileReleaseKotlin --stacktrace
 
       - name: Run Bundle 9 & 10 unit tests
         run: >
