@@ -24,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.designsystem.DesiAataThemeTokens
@@ -152,14 +155,17 @@ fun ActivePawnsStrip(
             val isHome = step >= finishStep
             val statusText = when {
                 isHome -> "Home"
-                step < 0 -> "Reserve"
-                else -> "Step $step"
+                step < 0 -> "Out"
+                else -> "#$step"
             }
             Surface(
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp)
                     .clip(MaterialTheme.shapes.small)
+                    .semantics {
+                        contentDescription = "Pawn ${idx + 1}, $statusText${if (isLegal) ", movable" else ""}"
+                    }
                     .clickable(enabled = isLegal) { onTokenTapped(idx) }
                     .testTag("pawn_chip_$idx"),
                 shape = MaterialTheme.shapes.small,
@@ -174,32 +180,35 @@ fun ActivePawnsStrip(
                 )
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 8.dp),
+                    modifier = Modifier.padding(horizontal = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(12.dp)
+                            .size(18.dp)
                             .clip(CircleShape)
                             .background(activeColor)
-                            .border(1.dp, Color(0xFF101827), CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column {
+                            .border(1.dp, Color(0xFF101827), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = "P${idx + 1}",
-                            style = MaterialTheme.typography.labelMedium,
+                            text = "${idx + 1}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFF101827),
                             maxLines = 1
                         )
-                        Text(
-                            text = statusText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
                     }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isLegal) "▶ $statusText" else statusText,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (isLegal) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (isLegal) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

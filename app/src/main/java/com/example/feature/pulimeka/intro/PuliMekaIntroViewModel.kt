@@ -4,15 +4,22 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.model.GameId
 import com.example.domain.game.GameRegistry
+import com.example.domain.game.games.pulimeka.PuliMekaEngine
+import com.example.domain.game.games.pulimeka.PuliMekaMatchMode
 import com.example.domain.game.games.pulimeka.PuliMekaMatchRepository
+import com.example.domain.game.games.pulimeka.PuliMekaPlayer
+import com.example.domain.game.games.pulimeka.PuliMekaPlayerAssignment
 import com.example.domain.game.games.pulimeka.PuliMekaRuleset
 import com.example.domain.game.games.pulimeka.PuliMekaRulesetCatalog
 import com.example.domain.game.games.pulimeka.PuliMekaSavedMatch
 import com.example.domain.game.games.pulimeka.PuliMekaStatsSummary
+import com.example.domain.game.games.pulimeka.ai.PuliMekaDifficulty
 import com.example.domain.player.PlayerRepository
 import com.example.domain.tutorial.TutorialRepository
 import com.example.domain.tutorial.TutorialStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +50,7 @@ sealed interface PuliMekaIntroEvent {
 
 @HiltViewModel
 class PuliMekaIntroViewModel @Inject constructor(
+    private val engine: PuliMekaEngine,
     private val repository: PuliMekaMatchRepository,
     private val playerRepository: PlayerRepository,
     tutorialRepository: TutorialRepository,
@@ -124,6 +132,30 @@ class PuliMekaIntroViewModel @Inject constructor(
                     playerRepository.toggleFavoriteGame(GameId.PULI_MEKA.stableKey)
                 }
             }
+        }
+    }
+
+    fun quickStartMatch(onMatchCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            val ruleset = repository.getRuleset(selectedRulesetId.value)
+            val profile = runCatching { playerRepository.observeActivePlayer().first() }.getOrNull()
+            val matchId = "pm_${UUID.randomUUID()}"
+            val initialState = engine.initializeGame(
+                matchId = matchId,
+                ruleset = ruleset
+            )
+            val assignment = PuliMekaPlayerAssignment(
+                tigerPlayerName = "AI (Medium)",
+                goatPlayerName = profile?.nickname?.ifBlank { "You" } ?: "You",
+                tigerPlayerId = null,
+                goatPlayerId = profile?.playerId,
+                isPracticeMode = true,
+                matchMode = PuliMekaMatchMode.HUMAN_VS_AI,
+                humanRole = PuliMekaPlayer.GOAT,
+                aiDifficulty = PuliMekaDifficulty.MEDIUM
+            )
+            repository.saveMatchSnapshot(initialState, assignment)
+            onMatchCreated(matchId)
         }
     }
 

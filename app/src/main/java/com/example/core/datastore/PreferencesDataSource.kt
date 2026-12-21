@@ -52,6 +52,7 @@ class PreferencesDataSource @Inject constructor(
                 hapticsEnabled = prefs[KEY_HAPTICS_ENABLED] ?: true,
                 language = AppLanguage.fromCode(prefs[KEY_LANGUAGE_CODE]),
                 animationsEnabled = prefs[KEY_ANIMATIONS_ENABLED] ?: true,
+                animationIntensity = com.example.core.animation.AnimationIntensity.fromName(prefs[KEY_ANIMATION_INTENSITY]),
                 confirmExitEnabled = prefs[KEY_CONFIRM_EXIT_ENABLED] ?: true,
                 confirmRestartEnabled = prefs[KEY_CONFIRM_RESTART_ENABLED] ?: true,
                 sfxVolume = (prefs[KEY_SFX_VOLUME] ?: 0.75f).coerceIn(0f, 1f),
@@ -108,6 +109,10 @@ class PreferencesDataSource @Inject constructor(
 
     suspend fun setAnimationsEnabled(enabled: Boolean) {
         dataStore.edit { prefs -> prefs[KEY_ANIMATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setAnimationIntensity(intensity: com.example.core.animation.AnimationIntensity) {
+        dataStore.edit { prefs -> prefs[KEY_ANIMATION_INTENSITY] = intensity.name }
     }
 
     suspend fun setConfirmExitEnabled(enabled: Boolean) {
@@ -242,6 +247,7 @@ class PreferencesDataSource @Inject constructor(
             prefs[KEY_HAPTICS_ENABLED] = userPrefs.hapticsEnabled
             prefs[KEY_LANGUAGE_CODE] = userPrefs.language.code
             prefs[KEY_ANIMATIONS_ENABLED] = userPrefs.animationsEnabled
+            prefs[KEY_ANIMATION_INTENSITY] = userPrefs.animationIntensity.name
             prefs[KEY_CONFIRM_EXIT_ENABLED] = userPrefs.confirmExitEnabled
             prefs[KEY_CONFIRM_RESTART_ENABLED] = userPrefs.confirmRestartEnabled
             prefs[KEY_ONBOARDING_COMPLETED] = userPrefs.hasCompletedOnboarding
@@ -348,6 +354,7 @@ class PreferencesDataSource @Inject constructor(
         private val KEY_HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
         private val KEY_LANGUAGE_CODE = stringPreferencesKey("language_code")
         private val KEY_ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
+        private val KEY_ANIMATION_INTENSITY = stringPreferencesKey("animation_intensity")
         private val KEY_CONFIRM_EXIT_ENABLED = booleanPreferencesKey("confirm_exit_enabled")
         private val KEY_CONFIRM_RESTART_ENABLED = booleanPreferencesKey("confirm_restart_enabled")
         private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")

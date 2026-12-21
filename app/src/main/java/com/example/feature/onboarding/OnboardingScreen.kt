@@ -1,9 +1,8 @@
 package com.example.feature.onboarding
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,16 +20,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.OfflineBolt
-import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,14 +51,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.core.designsystem.components.DesiPrimaryButton
-import com.example.core.designsystem.components.DesiSecondaryButton
 import com.example.core.designsystem.components.PlayerAvatarBadge
 import com.example.core.designsystem.components.indianJaaliPattern
 import com.example.core.model.PlayerAvatar
@@ -96,6 +95,7 @@ fun OnboardingScreen(
 ) {
     val spacing = DesiAataThemeTokens.spacing
     val extended = DesiAataThemeTokens.colors
+    var showPersonalize by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -126,272 +126,196 @@ fun OnboardingScreen(
             }
         }
 
-        // Progress dots
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+        // Single bold hero welcome splash
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(340.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .border(
+                    width = 1.4.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(extended.goldAccent.copy(alpha = 0.72f), extended.goldAccent.copy(alpha = 0.22f))
+                    ),
+                    shape = RoundedCornerShape(24.dp)
+                )
         ) {
-            repeat(3) { idx ->
-                val active = idx == uiState.stepIndex
-                Box(
-                    modifier = Modifier
-                        .height(6.dp)
-                        .width(if (active) 28.dp else 10.dp)
-                        .clip(MaterialTheme.shapes.extraSmall)
-                        .background(
-                            if (active) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outline
+            Image(
+                painter = painterResource(id = R.drawable.img_hero_banner),
+                contentDescription = "DesiAata traditional board games",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color(0x18101827),
+                            0.45f to Color(0x55101827),
+                            1.0f to Color(0xF2101827)
                         )
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    WelcomeHighlightChip(icon = Icons.Rounded.OfflineBolt, label = "Offline")
+                    WelcomeHighlightChip(icon = Icons.Rounded.Groups, label = "2–4 Players")
+                    WelcomeHighlightChip(icon = Icons.Rounded.SmartToy, label = "Smart AI")
+                }
+                Text(
+                    text = "Classic Indian Boards.\nReady to Play.",
+                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                    color = Color(0xFFFFF4D6)
+                )
+                Text(
+                    text = "8 timeless heritage games with 3D boards and instant local play.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFD6DCE6)
                 )
             }
         }
 
-        AnimatedContent(
-            targetState = uiState.stepIndex,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "onboarding_content",
-            modifier = Modifier.weight(1f, fill = false)
-        ) { step ->
-            when (step) {
-                0 -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(220.dp)
-                                .clip(MaterialTheme.shapes.extraLarge)
-                                .border(1.dp, extended.goldAccent.copy(alpha = 0.4f), MaterialTheme.shapes.extraLarge)
-                        ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.img_hero_banner),
-                                contentDescription = "DesiAata traditional board games",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
+        // One-tap entry into the games
+        DesiPrimaryButton(
+            text = "Play Now",
+            icon = Icons.Rounded.PlayArrow,
+            onClick = onFinish,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            testTag = "onboarding_finish_button"
+        )
+
+        // Optional personalization stays tucked away unless tapped
+        TextButton(
+            onClick = { showPersonalize = !showPersonalize },
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .testTag("onboarding_personalize_toggle")
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Tune,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.size(6.dp))
+            Text(if (showPersonalize) "Hide Profile Options" else "Personalize Name & Theme (Optional)")
+        }
+
+        AnimatedVisibility(
+            visible = showPersonalize,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm)
+                ) {
+                    OutlinedTextField(
+                        value = uiState.nickname,
+                        onValueChange = onNicknameChanged,
+                        label = { Text("Display Name") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("onboarding_nickname_input")
+                    )
+                    Text(
+                        text = "Crest",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PlayerAvatar.entries.forEach { avatar ->
+                            val selected = uiState.selectedAvatar == avatar
                             Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(Color(0x22101827), Color(0xEE101827))
-                                        )
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .clickable { onAvatarSelected(avatar) }
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        shape = MaterialTheme.shapes.medium
                                     )
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    .padding(4.dp)
+                                    .testTag("onboarding_avatar_${avatar.id}")
                             ) {
-                                Text(
-                                    text = "Traditional Games. Endless Fun.",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = Color(0xFFF6F0E4)
-                                )
-                                Text(
-                                    text = "8 timeless Indian strategy and dice classics crafted for modern Android.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFD6DCE6)
+                                PlayerAvatarBadge(
+                                    avatar = avatar,
+                                    isSelected = selected,
+                                    modifier = Modifier.size(44.dp)
                                 )
                             }
                         }
-                        OnboardingFeatureRow(
-                            icon = Icons.Rounded.OfflineBolt,
-                            title = "100% Offline-First",
-                            description = "No login, no internet required. Play anywhere with full local saves."
-                        )
-                        OnboardingFeatureRow(
-                            icon = Icons.Rounded.Groups,
-                            title = "Local Pass & Play",
-                            description = "Gather around one device for 2–4 player family matches and rivalries."
-                        )
-                        OnboardingFeatureRow(
-                            icon = Icons.Rounded.SmartToy,
-                            title = "Offline AI Opponents",
-                            description = "Challenge 4-tier strategic AI across 7 games plus a fair Snakes & Ladders bot."
-                        )
                     }
-                }
-                1 -> {
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        text = "Theme",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(spacing.md),
-                            verticalArrangement = Arrangement.spacedBy(spacing.md)
-                        ) {
-                            Text(
-                                text = "Create Your Local Profile",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                        ThemePreference.entries.forEach { option ->
+                            FilterChip(
+                                selected = uiState.selectedTheme == option,
+                                onClick = { onThemeSelected(option) },
+                                label = { Text(option.displayName) },
+                                modifier = Modifier.testTag("onboarding_theme_${option.name}")
                             )
-                            Text(
-                                text = "Your name and crest stay private on this device for match history and leaderboards.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            OutlinedTextField(
-                                value = uiState.nickname,
-                                onValueChange = onNicknameChanged,
-                                label = { Text("Display Name") },
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("onboarding_nickname_input")
-                            )
-                            Text(
-                                text = "Choose Your Crest",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                PlayerAvatar.entries.forEach { avatar ->
-                                    val selected = uiState.selectedAvatar == avatar
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(MaterialTheme.shapes.medium)
-                                            .clickable { onAvatarSelected(avatar) }
-                                            .border(
-                                                width = if (selected) 2.dp else 1.dp,
-                                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                                shape = MaterialTheme.shapes.medium
-                                            )
-                                            .padding(6.dp)
-                                            .testTag("onboarding_avatar_${avatar.id}")
-                                    ) {
-                                        PlayerAvatarBadge(
-                                            avatar = avatar,
-                                            isSelected = selected,
-                                            modifier = Modifier.size(48.dp)
-                                        )
-                                    }
-                                }
-                            }
                         }
                     }
                 }
-                else -> {
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(spacing.md),
-                            verticalArrangement = Arrangement.spacedBy(spacing.md),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Palette,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(44.dp)
-                            )
-                            Text(
-                                text = "Choose Your Atmosphere",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Preview Royal Navy (Dark) or Warm Ivory (Light) instantly. You can change this anytime in Profile.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                ThemePreference.entries.forEach { option ->
-                                    FilterChip(
-                                        selected = uiState.selectedTheme == option,
-                                        onClick = { onThemeSelected(option) },
-                                        label = { Text(option.displayName) },
-                                        modifier = Modifier.testTag("onboarding_theme_${option.name}")
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(spacing.xs))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm)
-        ) {
-            if (uiState.stepIndex > 0) {
-                DesiSecondaryButton(
-                    text = "Back",
-                    onClick = onPrevious,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            if (uiState.stepIndex < 2) {
-                DesiPrimaryButton(
-                    text = "Continue",
-                    icon = Icons.AutoMirrored.Rounded.ArrowForward,
-                    onClick = onNext,
-                    modifier = Modifier.weight(1f),
-                    testTag = "onboarding_next_button"
-                )
-            } else {
-                DesiPrimaryButton(
-                    text = "Start Playing",
-                    icon = Icons.Rounded.CheckCircle,
-                    onClick = onFinish,
-                    modifier = Modifier.weight(1f),
-                    testTag = "onboarding_finish_button"
-                )
             }
         }
     }
 }
 
 @Composable
-private fun OnboardingFeatureRow(
+private fun WelcomeHighlightChip(
     icon: ImageVector,
-    title: String,
-    description: String
+    label: String
 ) {
     Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xCC1B2435),
+        border = BorderStroke(1.dp, Color(0xFFF3CC76).copy(alpha = 0.45f))
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+                tint = Color(0xFFF3CC76),
+                modifier = Modifier.size(14.dp)
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = Color(0xFFFFF4D6)
+            )
         }
     }
 }

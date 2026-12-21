@@ -59,16 +59,13 @@ class PuliMekaUiTest {
             playerRepository.setOnboardingCompleted(true)
             puliMekaMatchRepository.ensureRulesetsSeeded()
         }
-        waitForTag("home_screen_list")
-        composeTestRule.onNodeWithTag("home_screen_list")
-            .performScrollToNode(hasTestTag("featured_puli_meka_card"))
-        waitForTag("featured_puli_meka_card")
+        waitForTag("home_quick_play_button")
     }
 
     @Test
     fun `puli meka full flow intro setup board placement invalid tap undo and exit resume`() {
-        // 1. Open Puli Meka Intro from Featured card on Home
-        composeTestRule.onNodeWithTag("featured_puli_meka_card").performClick()
+        // 1. Open Puli Meka Intro from Home Play button
+        composeTestRule.onNodeWithTag("home_quick_play_button").performClick()
         waitForTag("puli_meka_play_offline_button")
         composeTestRule.onNodeWithText("2 Players").assertIsDisplayed()
         composeTestRule.onNodeWithTag("puli_meka_how_to_play_button").assertIsDisplayed()

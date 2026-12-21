@@ -5,20 +5,27 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.core.model.GameDefinition
 import com.example.core.model.GameId
+import com.example.core.model.MatchMode
+import com.example.domain.ai.AIDifficulty
 import com.example.domain.game.GameRepository
 import com.example.domain.game.TraditionalGameStatsSummary
 import com.example.domain.game.TraditionalMatchRepository
 import com.example.domain.game.TraditionalSavedMatch
 import com.example.domain.game.engine.RulesetSpec
+import com.example.domain.game.engine.TraditionalColorToken
+import com.example.domain.game.engine.TraditionalMatchConfig
+import com.example.domain.game.engine.TraditionalPlayerConfig
 import com.example.domain.player.PlayerRepository
 import com.example.domain.tutorial.TutorialRepository
 import com.example.domain.tutorial.TutorialStatus
 import com.example.feature.traditional.TraditionalGameSessionController
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -126,6 +133,54 @@ class TraditionalIntroViewModel @Inject constructor(
                     playerRepository.toggleFavoriteGame(gameId.stableKey)
                 }
             }
+        }
+    }
+
+    fun quickStartMatch(onMatchStarted: (gameIdKey: String, matchId: String) -> Unit) {
+        viewModelScope.launch {
+            val rulesetId = selectedRulesetId.value.ifBlank {
+                availableRulesets.firstOrNull()?.rulesetId.orEmpty()
+            }
+            val profile = runCatching { playerRepository.observeActivePlayer().first() }.getOrNull()
+            val humanName = profile?.nickname?.ifBlank { "You" } ?: "You"
+            val matchConfig = TraditionalMatchConfig(
+                isPracticeMode = true,
+                matchMode = MatchMode.HUMAN_VS_AI,
+                aiDifficulty = AIDifficulty.MEDIUM.name,
+                players = listOf(
+                    TraditionalPlayerConfig(
+                        seatIndex = 0,
+                        displayName = humanName,
+                        colorToken = TraditionalColorToken.AMBER_GOLD,
+                        teamIndex = null,
+                        isAi = false,
+                        playerId = profile?.playerId
+                    ),
+                    TraditionalPlayerConfig(
+                        seatIndex = 1,
+                        displayName = "AI (Medium)",
+                        colorToken = TraditionalColorToken.TERRACOTTA,
+                        teamIndex = null,
+                        isAi = true,
+                        playerId = null
+                    )
+                )
+            )
+            val matchId = "${gameId.stableKey.lowercase()}_${UUID.randomUUID()}"
+            val snapshot = sessionController.initializeSession(
+                gameId = gameId,
+                matchId = matchId,
+                rulesetId = rulesetId,
+                matchConfig = matchConfig
+            )
+            matchRepository.saveMatchSnapshot(
+                sessionController.toSavedMatch(
+                    snapshot = snapshot,
+                    moves = emptyList(),
+                    isPaused = false
+                )
+            )
+            onMatchStarted(gameId.stableKey, matchId)
         }
     }
 

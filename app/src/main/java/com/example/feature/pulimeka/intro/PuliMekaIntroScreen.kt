@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -91,6 +93,7 @@ fun PuliMekaIntroRouteScreen(
         uiState = uiState,
         onEvent = viewModel::onEvent,
         onBackClick = onBackClick,
+        onQuickPlay = { viewModel.quickStartMatch(onResumeMatch) },
         onPlayNewMatch = onPlayNewMatch,
         onResumeMatch = onResumeMatch,
         onOpenReplay = onOpenReplay,
@@ -98,7 +101,7 @@ fun PuliMekaIntroRouteScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PuliMekaIntroScreen(
     uiState: PuliMekaIntroUiState,
@@ -108,6 +111,7 @@ fun PuliMekaIntroScreen(
     onResumeMatch: (String) -> Unit,
     onOpenReplay: (String) -> Unit,
     onOpenTutorial: () -> Unit = {},
+    onQuickPlay: () -> Unit = { onPlayNewMatch(uiState.selectedRuleset.rulesetId) },
     modifier: Modifier = Modifier
 ) {
     val spacing = DesiAataThemeTokens.spacing
@@ -136,6 +140,16 @@ fun PuliMekaIntroScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = { onPlayNewMatch(uiState.selectedRuleset.rulesetId) },
+                        modifier = Modifier.testTag("puli_meka_play_offline_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = "Match Setup",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     IconButton(
                         onClick = { onEvent(PuliMekaIntroEvent.ToggleFavorite) },
                         modifier = Modifier.testTag("puli_meka_favorite_button")
@@ -194,9 +208,10 @@ fun PuliMekaIntroScreen(
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                GameStatusBadge(status = GameAvailabilityStatus.PLAYABLE)
-                                OfflineReadyBadge()
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 StatusPill(
                                     text = "2 Players",
                                     containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -209,12 +224,12 @@ fun PuliMekaIntroScreen(
                                 )
                             }
                             Text(
-                                text = "Puli Meka (Tigers & Goats)",
+                                text = "Puli Meka",
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = Color(0xFFF6F0E4)
                             )
                             Text(
-                                text = "Asymmetric South Indian hunt board: play locally with a friend or challenge 4 offline AI tiers.",
+                                text = "Tigers & Goats • Local 2P or 4 AI tiers",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFFD6DCE6)
                             )
@@ -236,44 +251,15 @@ fun PuliMekaIntroScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     Button(
-                        onClick = { onPlayNewMatch(uiState.selectedRuleset.rulesetId) },
+                        onClick = onQuickPlay,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("puli_meka_play_offline_button")
+                            .height(54.dp)
+                            .testTag("puli_meka_quick_play_button")
                     ) {
                         Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Play Puli Meka (Local or AI)")
-                    }
-                    OutlinedButton(
-                        onClick = onOpenTutorial,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("puli_meka_tutorial_button")
-                    ) {
-                        Icon(
-                            imageVector = if (uiState.tutorialStatus == TutorialStatus.COMPLETED) {
-                                Icons.Rounded.CheckCircle
-                            } else {
-                                Icons.Rounded.School
-                            },
-                            contentDescription = null,
-                            tint = if (uiState.tutorialStatus == TutorialStatus.COMPLETED) {
-                                extended.success
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = when (uiState.tutorialStatus) {
-                                TutorialStatus.COMPLETED -> "Interactive Tutorial • Completed"
-                                TutorialStatus.IN_PROGRESS -> "Resume Interactive Tutorial"
-                                TutorialStatus.NOT_STARTED -> "Interactive Tutorial (Practice Mode)"
-                            }
-                        )
+                        Text(text = "Play Now", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -297,10 +283,39 @@ fun PuliMekaIntroScreen(
                                 .height(48.dp)
                                 .testTag("puli_meka_select_ruleset_button")
                         ) {
-                            Icon(imageVector = Icons.Rounded.Tune, contentDescription = null)
+                            Icon(imageVector = Icons.Rounded.Rule, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Select Ruleset", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(text = "Ruleset", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
+                    TextButton(
+                        onClick = onOpenTutorial,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .testTag("puli_meka_tutorial_button")
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.tutorialStatus == TutorialStatus.COMPLETED) {
+                                Icons.Rounded.CheckCircle
+                            } else {
+                                Icons.Rounded.School
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (uiState.tutorialStatus == TutorialStatus.COMPLETED) {
+                                extended.success
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = when (uiState.tutorialStatus) {
+                                TutorialStatus.COMPLETED -> "Tutorial Completed"
+                                TutorialStatus.IN_PROGRESS -> "Resume Tutorial"
+                                TutorialStatus.NOT_STARTED -> "Practice Tutorial"
+                            }
+                        )
                     }
                 }
             }
@@ -309,55 +324,57 @@ fun PuliMekaIntroScreen(
                 RulesSummaryCard(ruleset = uiState.selectedRuleset)
             }
 
-            item {
-                SectionHeader(
-                    title = "Puli Meka Match Statistics",
-                    subtitle = "Computed from completed local matches"
-                )
-                Spacer(modifier = Modifier.height(spacing.xs))
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+            if (uiState.stats.matchesPlayed > 0) {
+                item {
+                    SectionHeader(
+                        title = "Your Puli Meka Stats",
+                        subtitle = "From completed local matches"
+                    )
+                    Spacer(modifier = Modifier.height(spacing.xs))
+                    OutlinedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.medium
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            StatTile("Matches", uiState.stats.matchesPlayed.toString())
-                            StatTile("Tiger Wins", uiState.stats.tigerVictories.toString())
-                            StatTile("Goat Wins", uiState.stats.goatVictories.toString())
-                            StatTile("Draws", uiState.stats.draws.toString())
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            StatTile("Captures", uiState.stats.totalCaptures.toString())
-                            StatTile(
-                                "Tiger Win %",
-                                String.format(Locale.US, "%.0f%%", uiState.stats.tigerWinPercentage)
-                            )
-                            StatTile(
-                                "Avg Moves",
-                                String.format(Locale.US, "%.1f", uiState.stats.averageMovesPerMatch)
-                            )
-                            StatTile(
-                                "Avg Time",
-                                formatDurationShort(uiState.stats.averageDurationMs)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            StatTile("Local 2P", uiState.stats.humanVsHumanMatches.toString())
-                            StatTile("vs AI", uiState.stats.humanVsAiMatches.toString())
-                            StatTile("AI Wins", uiState.stats.humanAiWins.toString())
-                            StatTile("AI Losses", uiState.stats.humanAiLosses.toString())
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                StatTile("Matches", uiState.stats.matchesPlayed.toString())
+                                StatTile("Tiger Wins", uiState.stats.tigerVictories.toString())
+                                StatTile("Goat Wins", uiState.stats.goatVictories.toString())
+                                StatTile("Draws", uiState.stats.draws.toString())
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                StatTile("Captures", uiState.stats.totalCaptures.toString())
+                                StatTile(
+                                    "Tiger Win %",
+                                    String.format(Locale.US, "%.0f%%", uiState.stats.tigerWinPercentage)
+                                )
+                                StatTile(
+                                    "Avg Moves",
+                                    String.format(Locale.US, "%.1f", uiState.stats.averageMovesPerMatch)
+                                )
+                                StatTile(
+                                    "Avg Time",
+                                    formatDurationShort(uiState.stats.averageDurationMs)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                StatTile("Local 2P", uiState.stats.humanVsHumanMatches.toString())
+                                StatTile("vs AI", uiState.stats.humanVsAiMatches.toString())
+                                StatTile("AI Wins", uiState.stats.humanAiWins.toString())
+                                StatTile("AI Losses", uiState.stats.humanAiLosses.toString())
+                            }
                         }
                     }
                 }

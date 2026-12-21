@@ -2,6 +2,7 @@ package com.example.core.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,6 +30,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +99,7 @@ fun DesiAataAppShell(
     val activeUnlockBanner by shellViewModel.currentBanner.collectAsStateWithLifecycle()
     val hasCompletedOnboarding by shellViewModel.hasCompletedOnboarding.collectAsStateWithLifecycle()
     val animationsEnabled by shellViewModel.animationsEnabled.collectAsStateWithLifecycle()
+    val animationPreferences by shellViewModel.animationPreferences.collectAsStateWithLifecycle()
     val hostContext = LocalContext.current
     val hostActivity = hostContext.findHostActivity()
     var onboardingRedirected by rememberSaveable { mutableStateOf(false) }
@@ -143,6 +146,9 @@ fun DesiAataAppShell(
         }
     }
 
+    CompositionLocalProvider(
+        com.example.core.animation.LocalAnimationPreferences provides animationPreferences
+    ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val useNavigationRail = maxWidth >= 600.dp
 
@@ -258,31 +264,38 @@ fun DesiAataAppShell(
                             startDestination = HomeRoute,
                             enterTransition = {
                                 if (animationsEnabled) {
-                                    fadeIn(animationSpec = tween(220)) + slideInHorizontally(
-                                        animationSpec = tween(220),
-                                        initialOffsetX = { it / 18 }
-                                    )
+                                    fadeIn(animationSpec = tween(260, easing = FastOutSlowInEasing)) +
+                                        slideInHorizontally(
+                                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                            initialOffsetX = { it / 10 }
+                                        )
                                 } else EnterTransition.None
                             },
                             exitTransition = {
                                 if (animationsEnabled) {
-                                    fadeOut(animationSpec = tween(180))
+                                    fadeOut(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                                        slideOutHorizontally(
+                                            animationSpec = tween(200, easing = FastOutSlowInEasing),
+                                            targetOffsetX = { -it / 16 }
+                                        )
                                 } else ExitTransition.None
                             },
                             popEnterTransition = {
                                 if (animationsEnabled) {
-                                    fadeIn(animationSpec = tween(200)) + slideInHorizontally(
-                                        animationSpec = tween(200),
-                                        initialOffsetX = { -it / 18 }
-                                    )
+                                    fadeIn(animationSpec = tween(260, easing = FastOutSlowInEasing)) +
+                                        slideInHorizontally(
+                                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                            initialOffsetX = { -it / 10 }
+                                        )
                                 } else EnterTransition.None
                             },
                             popExitTransition = {
                                 if (animationsEnabled) {
-                                    fadeOut(animationSpec = tween(180)) + slideOutHorizontally(
-                                        animationSpec = tween(180),
-                                        targetOffsetX = { it / 18 }
-                                    )
+                                    fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                                        slideOutHorizontally(
+                                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                                            targetOffsetX = { it / 10 }
+                                        )
                                 } else ExitTransition.None
                             },
                             modifier = Modifier
@@ -677,6 +690,7 @@ fun DesiAataAppShell(
                     .statusBarsPadding()
             )
         }
+    }
     }
 }
 

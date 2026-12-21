@@ -66,6 +66,7 @@ data class UserPreferences(
     val hapticsEnabled: Boolean,
     val language: AppLanguage,
     val animationsEnabled: Boolean = true,
+    val animationIntensity: com.example.core.animation.AnimationIntensity = com.example.core.animation.AnimationIntensity.STANDARD,
     val confirmExitEnabled: Boolean = true,
     val confirmRestartEnabled: Boolean = true,
     val sfxVolume: Float = 0.75f,

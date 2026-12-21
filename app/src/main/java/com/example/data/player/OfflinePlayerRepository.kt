@@ -284,6 +284,12 @@ class OfflinePlayerRepository @Inject constructor(
         }
     }
 
+    override suspend fun updateAnimationIntensity(intensity: com.example.core.animation.AnimationIntensity) {
+        withContext(ioDispatcher) {
+            preferencesDataSource.setAnimationIntensity(intensity)
+        }
+    }
+
     override suspend fun updateConfirmExitEnabled(enabled: Boolean) {
         withContext(ioDispatcher) {
             preferencesDataSource.setConfirmExitEnabled(enabled)

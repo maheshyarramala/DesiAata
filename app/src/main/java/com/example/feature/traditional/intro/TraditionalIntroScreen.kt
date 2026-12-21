@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -90,6 +92,7 @@ fun TraditionalIntroRouteScreen(
         uiState = uiState,
         onEvent = viewModel::onEvent,
         onBackClick = onBackClick,
+        onQuickPlay = { viewModel.quickStartMatch(onResumeMatch) },
         onPlayNewMatch = onPlayNewMatch,
         onResumeMatch = onResumeMatch,
         onOpenReplay = onOpenReplay,
@@ -97,7 +100,7 @@ fun TraditionalIntroRouteScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TraditionalIntroScreen(
     uiState: TraditionalIntroUiState,
@@ -107,6 +110,11 @@ fun TraditionalIntroScreen(
     onResumeMatch: (gameId: String, matchId: String) -> Unit,
     onOpenReplay: (gameId: String, matchId: String) -> Unit,
     onOpenTutorial: (gameId: String) -> Unit = {},
+    onQuickPlay: () -> Unit = {
+        val g = uiState.game
+        val r = uiState.selectedRuleset
+        if (g != null && r != null) onPlayNewMatch(g.id.stableKey, r.rulesetId)
+    },
     modifier: Modifier = Modifier
 ) {
     val spacing = DesiAataThemeTokens.spacing
@@ -139,6 +147,18 @@ fun TraditionalIntroScreen(
                     }
                 },
                 actions = {
+                    if (game != null && ruleset != null) {
+                        IconButton(
+                            onClick = { onPlayNewMatch(game.id.stableKey, ruleset.rulesetId) },
+                            modifier = Modifier.testTag("traditional_play_offline_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = "Match Setup",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = { onEvent(TraditionalIntroEvent.ToggleFavorite) },
                         modifier = Modifier.testTag("traditional_favorite_button")
@@ -204,8 +224,10 @@ fun TraditionalIntroScreen(
                                 .padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                GameStatusBadge(status = GameAvailabilityStatus.PLAYABLE)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
                                 OfflineReadyBadge()
                                 StatusPill(
                                     text = game.playerCountLabel,
@@ -241,44 +263,15 @@ fun TraditionalIntroScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     Button(
-                        onClick = { onPlayNewMatch(game.id.stableKey, ruleset.rulesetId) },
+                        onClick = onQuickPlay,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("traditional_play_offline_button")
+                            .height(54.dp)
+                            .testTag("traditional_quick_play_button")
                     ) {
                         Icon(imageVector = Icons.Rounded.PlayArrow, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(text = "Play ${game.displayName} (Pass & Play)")
-                    }
-                    OutlinedButton(
-                        onClick = { onOpenTutorial(game.id.stableKey) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("traditional_tutorial_button")
-                    ) {
-                        Icon(
-                            imageVector = if (uiState.tutorialStatus == TutorialStatus.COMPLETED) {
-                                Icons.Rounded.CheckCircle
-                            } else {
-                                Icons.Rounded.School
-                            },
-                            contentDescription = null,
-                            tint = if (uiState.tutorialStatus == TutorialStatus.COMPLETED) {
-                                extended.success
-                            } else {
-                                MaterialTheme.colorScheme.primary
-                            }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = when (uiState.tutorialStatus) {
-                                TutorialStatus.COMPLETED -> "Interactive Tutorial • Completed"
-                                TutorialStatus.IN_PROGRESS -> "Resume Interactive Tutorial"
-                                TutorialStatus.NOT_STARTED -> "Interactive Tutorial (Practice Mode)"
-                            }
-                        )
+                        Text(text = "Play Now", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -302,10 +295,39 @@ fun TraditionalIntroScreen(
                                 .height(48.dp)
                                 .testTag("traditional_select_ruleset_button")
                         ) {
-                            Icon(imageVector = Icons.Rounded.Tune, contentDescription = null)
+                            Icon(imageVector = Icons.Rounded.Rule, contentDescription = null)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(text = "Ruleset", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
+                    TextButton(
+                        onClick = { onOpenTutorial(game.id.stableKey) },
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .testTag("traditional_tutorial_button")
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.tutorialStatus == TutorialStatus.COMPLETED) {
+                                Icons.Rounded.CheckCircle
+                            } else {
+                                Icons.Rounded.School
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (uiState.tutorialStatus == TutorialStatus.COMPLETED) {
+                                extended.success
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = when (uiState.tutorialStatus) {
+                                TutorialStatus.COMPLETED -> "Tutorial Completed"
+                                TutorialStatus.IN_PROGRESS -> "Resume Tutorial"
+                                TutorialStatus.NOT_STARTED -> "Practice Tutorial"
+                            }
+                        )
                     }
                 }
             }
@@ -351,29 +373,31 @@ fun TraditionalIntroScreen(
             }
 
             uiState.stats?.let { stats ->
-                item {
-                    SectionHeader(
-                        title = "${game.displayName} Statistics",
-                        subtitle = "Recorded from completed local competitive matches"
-                    )
-                    Spacer(modifier = Modifier.height(spacing.xs))
-                    OutlinedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                if (stats.matchesPlayed > 0) {
+                    item {
+                        SectionHeader(
+                            title = "Your ${game.displayName} Stats",
+                            subtitle = "From completed local matches"
+                        )
+                        Spacer(modifier = Modifier.height(spacing.xs))
+                        OutlinedCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium
                         ) {
-                            IntroStatTile("Matches", stats.matchesPlayed.toString())
-                            IntroStatTile("Captures", stats.totalCaptures.toString())
-                            IntroStatTile("Draws", stats.draws.toString())
-                            IntroStatTile(
-                                "Avg Moves",
-                                String.format(Locale.US, "%.1f", stats.averageMovesPerMatch)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                IntroStatTile("Matches", stats.matchesPlayed.toString())
+                                IntroStatTile("Captures", stats.totalCaptures.toString())
+                                IntroStatTile("Draws", stats.draws.toString())
+                                IntroStatTile(
+                                    "Avg Moves",
+                                    String.format(Locale.US, "%.1f", stats.averageMovesPerMatch)
+                                )
+                            }
                         }
                     }
                 }

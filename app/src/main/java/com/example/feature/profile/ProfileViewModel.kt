@@ -269,6 +269,12 @@ class ProfileViewModel @Inject constructor(
                     playerRepository.updateAnimationsEnabled(event.enabled)
                 }
             }
+            is ProfileUiEvent.SelectAnimationIntensity -> {
+                viewModelScope.launch {
+                    playerRepository.updateAnimationIntensity(event.intensity)
+                    statusMessage.value = "Animation intensity set to ${event.intensity.displayName}."
+                }
+            }
             is ProfileUiEvent.ToggleConfirmExit -> {
                 viewModelScope.launch {
                     playerRepository.updateConfirmExitEnabled(event.enabled)

@@ -2,8 +2,16 @@ package com.example.feature.pulimeka.play
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,6 +38,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -48,13 +58,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.core.animation.AnimatedCounterText
+import com.example.core.animation.LocalAnimationPreferences
+import com.example.core.animation.invalidMoveShake
+import com.example.core.animation.turnSwitchPulse
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.core.designsystem.components.LoadingStateView
 import com.example.core.designsystem.components.StatusPill
@@ -122,7 +140,7 @@ fun PuliMekaPlayScreen(
                             if (uiState.assignment.isAiMatch) {
                                 append("vs AI (${uiState.assignment.aiDifficulty?.displayName ?: "AI"})")
                             } else {
-                                append(uiState.ruleset.displayName)
+                                append("2P Local")
                             }
                             if (uiState.assignment.isPracticeMode) {
                                 append(" • Practice")
@@ -267,12 +285,21 @@ fun PuliMekaPlayScreen(
                         isAiTurn = uiState.isAiTurn
                     )
 
-                    AiThinkingBanner(
-                        visible = uiState.isAiThinking,
-                        statusText = uiState.aiStatusText
-                    )
-
-                    FeedbackBanner(uiState.feedbackMessage)
+                    // Reserved fixed-height slot keeps board locked in place without covering top nodes
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(28.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AiThinkingBanner(
+                            visible = uiState.isAiThinking,
+                            statusText = uiState.aiStatusText
+                        )
+                        if (!uiState.isAiThinking) {
+                            FeedbackBanner(uiState.feedbackMessage)
+                        }
+                    }
 
                     Box(
                         modifier = Modifier
@@ -353,6 +380,8 @@ private fun MatchHudHeader(
     isAiTurn: Boolean
 ) {
     val activePlayerName = assignment.nameFor(state.currentPlayer)
+    val isTigerTurn = state.currentPlayer == PuliMekaPlayer.TIGER
+    val isGoatTurn = state.currentPlayer == PuliMekaPlayer.GOAT
     val phaseText = when (state.phase) {
         PuliMekaPhase.GOAT_PLACEMENT -> "Goat Placement"
         PuliMekaPhase.MOVEMENT -> "Movement"
@@ -360,111 +389,215 @@ private fun MatchHudHeader(
         PuliMekaPhase.INITIALIZATION -> "Ready"
     }
     val actionHint = when {
-        state.phase == PuliMekaPhase.COMPLETED -> "Match complete"
-        isAiTurn -> "Waiting for $activePlayerName move…"
-        state.phase == PuliMekaPhase.GOAT_PLACEMENT && state.currentPlayer == PuliMekaPlayer.GOAT ->
-            "Tap any empty intersection to place a Goat"
-        selectedNodeId != null -> "Tap a highlighted target node to move or capture"
-        state.currentPlayer == PuliMekaPlayer.TIGER -> "Select a Tiger to move or leap over a Goat"
-        else -> "Select a Goat to slide to an adjacent intersection"
+        state.phase == PuliMekaPhase.COMPLETED -> "Done"
+        isAiTurn -> "Thinking…"
+        state.phase == PuliMekaPhase.GOAT_PLACEMENT && isGoatTurn -> "Place Goat"
+        selectedNodeId != null -> "Choose Target"
+        isTigerTurn -> "Move / Capture"
+        else -> "Move Goat"
     }
 
-    ElevatedCard(
+    val prefs = LocalAnimationPreferences.current
+    val animMs = prefs.durationMs(260)
+    val tigerBorder by animateColorAsState(
+        targetValue = if (isTigerTurn) Color(0xFFFF8F42) else Color.White.copy(alpha = 0.08f),
+        animationSpec = tween(animMs),
+        label = "tiger_turn_border"
+    )
+    val goatBorder by animateColorAsState(
+        targetValue = if (isGoatTurn) Color(0xFFF3CC76) else Color.White.copy(alpha = 0.08f),
+        animationSpec = tween(animMs),
+        label = "goat_turn_border"
+    )
+    val tigerBg by animateColorAsState(
+        targetValue = if (isTigerTurn) Color(0xFF4A2013) else Color(0xFF192233),
+        animationSpec = tween(animMs),
+        label = "tiger_turn_bg"
+    )
+    val goatBg by animateColorAsState(
+        targetValue = if (isGoatTurn) Color(0xFF3E3018) else Color(0xFF192233),
+        animationSpec = tween(animMs),
+        label = "goat_turn_bg"
+    )
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("play_hud_card"),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        // Sleek VS battle bar
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // Tiger side
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = tigerBg,
+                modifier = Modifier
+                    .weight(1f)
+                    .turnSwitchPulse(if (isTigerTurn) state.currentPlayer else null)
+                    .border(
+                        width = if (isTigerTurn) 1.6.dp else 1.dp,
+                        color = tigerBorder,
+                        shape = RoundedCornerShape(14.dp)
+                    )
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    val turnText = "$activePlayerName (${state.currentPlayer.displayName})"
-                    Text(
-                        text = turnText,
-                        style = DesiAataThemeTokens.typography.turnIndicator.withScriptFallback(turnText),
-                        color = if (state.currentPlayer == PuliMekaPlayer.TIGER) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("play_turn_indicator")
-                    )
-                    Text(
-                        text = actionHint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                        .testTag("hud_captured_goats"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Canvas(modifier = Modifier.size(22.dp)) {
+                        val r = size.minDimension * 0.48f
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        drawCircle(Color(0xFF6B180B), radius = r, center = Offset(c.x, c.y + 1.5f))
+                        drawCircle(Color(0xFFE0522B), radius = r, center = c)
+                        drawCircle(Color(0xFFF3CC76), radius = r * 0.58f, center = Offset(c.x, c.y - r * 0.08f))
+                        drawCircle(Color(0xFF2B0E06), radius = r * 0.16f, center = Offset(c.x - r * 0.2f, c.y - r * 0.1f))
+                        drawCircle(Color(0xFF2B0E06), radius = r * 0.16f, center = Offset(c.x + r * 0.2f, c.y - r * 0.1f))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        AnimatedCounterText(
+                            valueText = "${state.capturedGoatCount}/${ruleset.captureThreshold}",
+                            style = DesiAataThemeTokens.typography.counterMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFFFFD8A8),
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Captured",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFE0B48C),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
+            }
+
+            // Center VS / Phase / Moves badge
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 StatusPill(
                     text = phaseText,
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    containerColor = Color(0xFF2E261A),
+                    contentColor = Color(0xFFF3CC76),
                     modifier = Modifier.testTag("play_phase_pill")
                 )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier = Modifier.testTag("hud_move_count")
+                ) {
+                    AnimatedCounterText(
+                        valueText = state.moveCount.toString(),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "Moves",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+            // Goat side
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = goatBg,
+                modifier = Modifier
+                    .weight(1f)
+                    .turnSwitchPulse(if (isGoatTurn) state.currentPlayer else null)
+                    .border(
+                        width = if (isGoatTurn) 1.6.dp else 1.dp,
+                        color = goatBorder,
+                        shape = RoundedCornerShape(14.dp)
+                    )
             ) {
-                HudCounterTile(
-                    label = "To Place",
-                    value = state.remainingGoatsToPlace.toString(),
-                    tag = "hud_remaining_goats"
-                )
-                HudCounterTile(
-                    label = "Captured",
-                    value = "${state.capturedGoatCount}/${ruleset.captureThreshold}",
-                    tag = "hud_captured_goats"
-                )
-                HudCounterTile(
-                    label = "On Board",
-                    value = state.goatPositions.size.toString(),
-                    tag = "hud_goats_on_board"
-                )
-                HudCounterTile(
-                    label = "Moves",
-                    value = state.moveCount.toString(),
-                    tag = "hud_move_count"
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("hud_remaining_goats"),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        AnimatedCounterText(
+                            valueText = state.remainingGoatsToPlace.toString(),
+                            style = DesiAataThemeTokens.typography.counterMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color(0xFFFFF4D6),
+                            maxLines = 1
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Left",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFD5C4A0),
+                                maxLines = 1
+                            )
+                            AnimatedCounterText(
+                                valueText = "• ${state.goatPositions.size}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color(0xFFF3CC76),
+                                maxLines = 1,
+                                modifier = Modifier.testTag("hud_goats_on_board")
+                            )
+                        }
+                    }
+                    Canvas(modifier = Modifier.size(22.dp)) {
+                        val r = size.minDimension * 0.48f
+                        val c = Offset(size.width / 2f, size.height / 2f)
+                        drawCircle(Color(0xFF9E8762), radius = r, center = Offset(c.x, c.y + 1.5f))
+                        drawCircle(Color(0xFFFDF5E3), radius = r, center = c)
+                        drawCircle(Color(0xFFD4A448), radius = r * 0.42f, center = Offset(c.x, c.y - r * 0.1f))
+                    }
+                }
             }
         }
-    }
-}
 
-@Composable
-private fun HudCounterTile(label: String, value: String, tag: String) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.testTag(tag)
-    ) {
-        Text(
-            text = value,
-            style = DesiAataThemeTokens.typography.counterMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        // Single-line compact turn status strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val turnText = "$activePlayerName (${state.currentPlayer.displayName})"
+            Text(
+                text = turnText,
+                style = DesiAataThemeTokens.typography.turnIndicator.withScriptFallback(turnText),
+                color = if (isTigerTurn) Color(0xFFFF9A5A) else Color(0xFFF3CC76),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("play_turn_indicator")
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = actionHint,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -473,34 +606,40 @@ private fun AiThinkingBanner(
     visible: Boolean,
     statusText: String?
 ) {
-    AnimatedVisibility(visible = visible && statusText != null) {
+    val prefs = LocalAnimationPreferences.current
+    val fadeMs = prefs.durationMs(180)
+    AnimatedVisibility(
+        visible = visible && statusText != null,
+        enter = fadeIn(tween(fadeMs)),
+        exit = fadeOut(tween(fadeMs))
+    ) {
         if (statusText != null) {
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
+                    .clip(MaterialTheme.shapes.extraLarge)
                     .border(
                         width = 1.dp,
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
-                        shape = MaterialTheme.shapes.small
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f),
+                        shape = MaterialTheme.shapes.extraLarge
                     )
                     .testTag("play_ai_thinking_indicator"),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                shadowElevation = 6.dp
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(14.dp),
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -512,25 +651,34 @@ private fun AiThinkingBanner(
 
 @Composable
 private fun FeedbackBanner(message: String?) {
-    AnimatedVisibility(visible = message != null) {
+    val prefs = LocalAnimationPreferences.current
+    val fadeMs = prefs.durationMs(180)
+    AnimatedVisibility(
+        visible = message != null,
+        enter = fadeIn(tween(fadeMs)),
+        exit = fadeOut(tween(fadeMs))
+    ) {
         if (message != null) {
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.small)
+                    .invalidMoveShake(message)
+                    .clip(MaterialTheme.shapes.extraLarge)
                     .border(
                         width = 1.dp,
-                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.5f),
-                        shape = MaterialTheme.shapes.small
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.55f),
+                        shape = MaterialTheme.shapes.extraLarge
                     )
                     .testTag("play_feedback_banner"),
-                color = MaterialTheme.colorScheme.errorContainer
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.96f),
+                shadowElevation = 6.dp
             ) {
                 Text(
                     text = message,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onErrorContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                 )
             }
         }
@@ -542,6 +690,17 @@ private fun MatchControlBar(
     uiState: PuliMekaPlayUiState,
     onEvent: (PuliMekaPlayEvent) -> Unit
 ) {
+    val pillShape = RoundedCornerShape(24.dp)
+    val buttonColors = ButtonDefaults.filledTonalButtonColors(
+        containerColor = Color(0xFF3E2918),
+        contentColor = Color(0xFFFBE9C8),
+        disabledContainerColor = Color(0xFF231D1A).copy(alpha = 0.72f),
+        disabledContentColor = Color(0xFF8C7E6A)
+    )
+    val borderBrush = Brush.verticalGradient(
+        listOf(Color(0xFFF3CC76).copy(alpha = 0.45f), Color(0xFF7B5416).copy(alpha = 0.2f))
+    )
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -551,9 +710,12 @@ private fun MatchControlBar(
         FilledTonalButton(
             onClick = { onEvent(PuliMekaPlayEvent.UndoLastMove) },
             enabled = uiState.canUndo,
+            shape = pillShape,
+            colors = buttonColors,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
+                .border(1.dp, borderBrush, pillShape)
                 .testTag("play_undo_button")
         ) {
             Icon(
@@ -563,7 +725,7 @@ private fun MatchControlBar(
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = if (uiState.assignment.isPracticeMode) "Undo" else "Locked",
+                text = "Undo",
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -576,9 +738,12 @@ private fun MatchControlBar(
                 )
             },
             enabled = !uiState.isCompleted,
+            shape = pillShape,
+            colors = buttonColors,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
+                .border(1.dp, borderBrush, pillShape)
                 .testTag("play_pause_button")
         ) {
             Icon(
@@ -598,9 +763,12 @@ private fun MatchControlBar(
                     onEvent(PuliMekaPlayEvent.ConfirmRestartMatch)
                 }
             },
+            shape = pillShape,
+            colors = buttonColors,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
+                .border(1.dp, borderBrush, pillShape)
                 .testTag("play_restart_button")
         ) {
             Icon(
@@ -623,6 +791,11 @@ private fun PausedOverlay(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background.copy(alpha = 0.84f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
             .testTag("play_paused_overlay"),
         contentAlignment = Alignment.Center
     ) {
@@ -637,11 +810,11 @@ private fun PausedOverlay(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Match Paused",
+                    text = "Paused",
                     style = MaterialTheme.typography.headlineMedium
                 )
                 Text(
-                    text = "Your board position is saved locally in DesiAata.",
+                    text = "Progress saved locally.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -35,6 +35,7 @@ interface PlayerRepository {
     suspend fun updateHapticsEnabled(enabled: Boolean)
     suspend fun updateLanguage(language: AppLanguage)
     suspend fun updateAnimationsEnabled(enabled: Boolean)
+    suspend fun updateAnimationIntensity(intensity: com.example.core.animation.AnimationIntensity)
     suspend fun updateConfirmExitEnabled(enabled: Boolean)
     suspend fun updateConfirmRestartEnabled(enabled: Boolean)
     suspend fun updateSfxVolume(volume: Float)

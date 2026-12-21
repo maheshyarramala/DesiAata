@@ -615,12 +615,17 @@ class PuliMekaPlayViewModel @Inject constructor(
                 )
             }
             try {
+                val startMs = System.currentTimeMillis()
                 val aiResult = puliMekaAI.selectMove(
                     state = state,
                     difficulty = difficulty,
                     topology = snapshot.topology,
                     ruleset = snapshot.ruleset
                 )
+                val elapsedMs = System.currentTimeMillis() - startMs
+                if (elapsedMs < 320L) {
+                    kotlinx.coroutines.delay(320L - elapsedMs)
+                }
 
                 // Re-verify immutable snapshot preconditions to guarantee no stale / duplicate turn application
                 val latestUi = _uiState.value

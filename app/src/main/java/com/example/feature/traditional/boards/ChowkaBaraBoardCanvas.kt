@@ -1,32 +1,27 @@
 package com.example.feature.traditional.boards
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.example.core.animation.CaptureAnimation.drawCaptureGhostAndImpact
+import com.example.core.animation.CaptureAnimation.drawMilestonePulse
+import com.example.core.animation.LocalAnimationPreferences
+import com.example.core.animation.PieceMovementAnimator
+import com.example.core.animation.rememberGameAnimationController
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.domain.game.games.chowkabara.ChowkaBaraBoard
 import com.example.domain.game.games.chowkabara.ChowkaBaraGameState
@@ -43,22 +38,83 @@ fun ChowkaBaraBoardCanvas(
     modifier: Modifier = Modifier
 ) {
     val extended = DesiAataThemeTokens.colors
-    val pulse by rememberInfiniteTransition(label = "cb_pulse").animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
-        label = "pulse"
+    val animPrefs = LocalAnimationPreferences.current
+    val currentState by rememberUpdatedState(state)
+    val currentLegal by rememberUpdatedState(legalTokenIndices)
+    val currentOnTokenTapped by rememberUpdatedState(onTokenTapped)
+
+    val lastMove = state.lastMove
+    val isTokenMove = lastMove?.tokenIndex != null && lastMove.toStep != null
+    val animKey = lastMove?.takeIf { isTokenMove }?.let { "${it.moveNumber}_${it.seatIndex}_${it.tokenIndex}_${it.toStep}" }
+    val moveController = rememberGameAnimationController(
+        triggerKey = animKey,
+        shouldAnimate = isTokenMove,
+        baseDurationMs = if (lastMove?.capturedTokens?.isNotEmpty() == true) 380 else 320
     )
 
     val totalPlayers = state.players.size
     val activeSeat = state.activeSeatIndex
 
-    Box(
-        modifier = modifier
-            .aspectRatio(1f)
-            .clip(MaterialTheme.shapes.large)
-            .border(2.dp, extended.boardInlayLine.copy(alpha = 0.7f), MaterialTheme.shapes.large)
-    ) {
+    Tabletop3DBoardFrame(inlayColor = HeritageBoardPalette.BrassBright, modifier = modifier) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .cachedBoardSurface(
+                    woodLight = HeritageBoardPalette.TeakLight,
+                    woodDark = HeritageBoardPalette.TeakDark,
+                    inlayColor = HeritageBoardPalette.BrassBright
+                ) {
+                    val minSide = minOf(size.width, size.height)
+                    val pad = minSide * 0.055f
+                    val span = minSide - pad * 2f
+                    val cellSize = span / 5f
+
+                    for (r in 0..4) {
+                        for (c in 0..4) {
+                            val cell = GridCell(r, c)
+                            val tl = Offset(pad + c * cellSize, pad + r * cellSize)
+                            val isCenter = r == 2 && c == 2
+                            val isSafe = cell in ChowkaBaraBoard.safeCells
+                            val isInnerRing = r in 1..3 && c in 1..3 && !isCenter
+                            val cellBg = when {
+                                isCenter -> Color(0xFFD6A84B)
+                                isSafe -> Color(0xFFEBD3A3)
+                                isInnerRing -> Color(0xFFF6ECD7)
+                                else -> Color(0xFFEEE0C3)
+                            }
+                            drawRect(cellBg, topLeft = tl, size = Size(cellSize, cellSize))
+                            // Subtle top highlight for 3D recessed tile feel
+                            drawLine(Color.White.copy(alpha = 0.25f), tl, Offset(tl.x + cellSize, tl.y), strokeWidth = 1.dp.toPx())
+                            drawRect(
+                                Color(0xFF5D3D1A).copy(alpha = 0.55f),
+                                topLeft = tl,
+                                size = Size(cellSize, cellSize),
+                                style = Stroke(1.3.dp.toPx())
+                            )
+
+                            if (isCenter) {
+                                drawLotusMandala(
+                                    center = Offset(tl.x + cellSize / 2f, tl.y + cellSize / 2f),
+                                    radius = cellSize * 0.44f,
+                                    petalColor = Color(0xFFFAF0D8),
+                                    accentColor = Color(0xFF8C3B19),
+                                    petalCount = 8
+                                )
+                            } else if (isSafe) {
+                                drawSafeCrossEmblem(tl, cellSize, Color(0xFF8C3B19).copy(alpha = 0.78f))
+                            }
+                        }
+                    }
+
+                    drawRect(
+                        color = Color(0xFF7D5A14),
+                        topLeft = Offset(pad + cellSize, pad + cellSize),
+                        size = Size(cellSize * 3f, cellSize * 3f),
+                        style = Stroke(2.4.dp.toPx())
+                    )
+                }
+        )
+
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -66,81 +122,61 @@ fun ChowkaBaraBoardCanvas(
                 .semantics {
                     contentDescription = "Chowka Bara 5 by 5 spiral board with 5 safe crossed squares"
                 }
-                .pointerInput(state, legalTokenIndices, interactive) {
-                    if (!interactive || legalTokenIndices.isEmpty()) return@pointerInput
+                .pointerInput(interactive) {
+                    if (!interactive) return@pointerInput
                     detectTapGestures { tap ->
+                        val activeState = currentState
+                        val activeLegal = currentLegal
+                        if (activeLegal.isEmpty()) return@detectTapGestures
                         val minSide = minOf(size.width, size.height).toFloat()
-                        val pad = minSide * 0.04f
+                        val pad = minSide * 0.055f
                         val cellSize = (minSide - pad * 2f) / 5f
                         val col = ((tap.x - pad) / cellSize).toInt().coerceIn(0, 4)
                         val row = ((tap.y - pad) / cellSize).toInt().coerceIn(0, 4)
                         val tappedCell = GridCell(row, col)
-                        val activeTokens = state.tokenSteps[activeSeat].orEmpty()
-                        val matchingToken = legalTokenIndices.firstOrNull { idx ->
+                        val seat = activeState.activeSeatIndex
+                        val count = activeState.players.size
+                        val activeTokens = activeState.tokenSteps[seat].orEmpty()
+                        val matchingToken = activeLegal.firstOrNull { idx ->
                             val step = activeTokens.getOrNull(idx) ?: return@firstOrNull false
                             if (step in 0 until ChowkaBaraBoard.FINISH_STEP) {
-                                ChowkaBaraBoard.getCellAtStep(activeSeat, totalPlayers, step) == tappedCell
+                                ChowkaBaraBoard.getCellAtStep(seat, count, step) == tappedCell
                             } else false
                         }
                         if (matchingToken != null) {
-                            onTokenTapped(matchingToken)
+                            currentOnTokenTapped(matchingToken)
                         }
                     }
                 }
         ) {
             val minSide = minOf(size.width, size.height)
-            val pad = minSide * 0.04f
+            val pad = minSide * 0.055f
             val span = minSide - pad * 2f
             val cellSize = span / 5f
 
-            drawRect(extended.boardWoodDark)
+            val progress = moveController.value
+            val motionScale = animPrefs.motionScale()
 
-            // 5x5 wooden/ivory cells & crossed Charkoni safe sanctuaries
-            for (r in 0..4) {
-                for (c in 0..4) {
-                    val cell = GridCell(r, c)
-                    val tl = Offset(pad + c * cellSize, pad + r * cellSize)
-                    val isCenter = r == 2 && c == 2
-                    val isSafe = cell in ChowkaBaraBoard.safeCells
-                    val isInnerRing = r in 1..3 && c in 1..3 && !isCenter
-                    val cellBg = when {
-                        isCenter -> Color(0xFFD6A84B).copy(alpha = 0.85f)
-                        isSafe -> Color(0xFFEBD9B4)
-                        isInnerRing -> Color(0xFFF6ECD7)
-                        else -> Color(0xFFEEE0C3)
-                    }
-                    drawRect(cellBg, topLeft = tl, size = Size(cellSize, cellSize))
-                    drawRect(Color(0xFF5D3D1A).copy(alpha = 0.55f), topLeft = tl, size = Size(cellSize, cellSize), style = Stroke(1.4.dp.toPx()))
+            fun cellCenterOffset(cell: GridCell): Offset =
+                Offset(pad + (cell.col + 0.5f) * cellSize, pad + (cell.row + 0.5f) * cellSize)
 
-                    if (isSafe) {
-                        val inset = cellSize * 0.14f
-                        drawLine(
-                            Color(0xFF8C3B19).copy(alpha = 0.72f),
-                            Offset(tl.x + inset, tl.y + inset),
-                            Offset(tl.x + cellSize - inset, tl.y + cellSize - inset),
-                            strokeWidth = 2.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            Color(0xFF8C3B19).copy(alpha = 0.72f),
-                            Offset(tl.x + cellSize - inset, tl.y + inset),
-                            Offset(tl.x + inset, tl.y + cellSize - inset),
-                            strokeWidth = 2.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
+            // Capture impact burst on destination cell when opponent tokens were knocked home
+            if (isTokenMove && lastMove.capturedTokens.isNotEmpty() && progress < 1f) {
+                val capStep = lastMove.toStep ?: 0
+                val capCell = ChowkaBaraBoard.getCellAtStep(lastMove.seatIndex, totalPlayers, capStep)
+                val capturedSeat = lastMove.capturedTokens.first().first
+                val capturedColor = Color(
+                    state.players.firstOrNull { it.seatIndex == capturedSeat }?.colorToken?.primaryHex ?: 0xFFE0522B
+                )
+                drawCaptureGhostAndImpact(
+                    center = cellCenterOffset(capCell),
+                    baseRadius = cellSize * 0.25f,
+                    progress = progress,
+                    pieceColor = capturedColor,
+                    preferences = animPrefs
+                )
             }
 
-            // Inner ring brass border
-            drawRect(
-                color = Color(0xFF7D5A14),
-                topLeft = Offset(pad + cellSize, pad + cellSize),
-                size = Size(cellSize * 3f, cellSize * 3f),
-                style = Stroke(2.4.dp.toPx())
-            )
-
-            // Draw target destination highlights for legal moves
             val pending = state.pendingRollValue
             if (pending != null && legalTokenIndices.isNotEmpty()) {
                 val activeSteps = state.tokenSteps[activeSeat].orEmpty()
@@ -148,15 +184,11 @@ fun ChowkaBaraBoardCanvas(
                     val s = activeSteps.getOrNull(idx) ?: return@forEach
                     val targetStep = (if (s < 0) 0 else s + pending).coerceAtMost(ChowkaBaraBoard.FINISH_STEP)
                     val destCell = ChowkaBaraBoard.getCellAtStep(activeSeat, totalPlayers, targetStep)
-                    val center = Offset(pad + (destCell.col + 0.5f) * cellSize, pad + (destCell.row + 0.5f) * cellSize)
-                    drawCircle(extended.success.copy(alpha = 0.25f), radius = cellSize * 0.36f, center = center)
-                    drawCircle(extended.success, radius = cellSize * 0.36f, center = center, style = Stroke(2.dp.toPx()))
+                    drawLegalHalo(cellCenterOffset(destCell), cellSize * 0.34f, extended.success, 0.85f)
                 }
             }
 
-            // Group all active tokens per GridCell so stacked tokens render cleanly side-by-side
-            data class PlacedToken(val seat: Int, val tokenIndex: Int, val cell: GridCell)
-            val placed = mutableListOf<PlacedToken>()
+            val byCell = mutableMapOf<GridCell, MutableList<Pair<Int, Int>>>()
             state.players.forEach { player ->
                 val steps = state.tokenSteps[player.seatIndex].orEmpty()
                 steps.forEachIndexed { tokenIdx, step ->
@@ -165,37 +197,78 @@ fun ChowkaBaraBoardCanvas(
                     } else {
                         ChowkaBaraBoard.getHomeCellForSeat(player.seatIndex, totalPlayers)
                     }
-                    placed += PlacedToken(player.seatIndex, tokenIdx, cell)
+                    byCell.getOrPut(cell) { mutableListOf() }.add(player.seatIndex to tokenIdx)
                 }
             }
 
-            val byCell = placed.groupBy { it.cell }
             byCell.forEach { (cell, list) ->
-                val cellCenter = Offset(pad + (cell.col + 0.5f) * cellSize, pad + (cell.row + 0.5f) * cellSize)
+                val cellCenter = cellCenterOffset(cell)
                 val r = if (list.size <= 1) cellSize * 0.26f else cellSize * 0.17f
-                list.forEachIndexed { index, token ->
+                list.forEachIndexed { index, (seat, tokenIdx) ->
                     val offset = if (list.size == 1) Offset.Zero else {
-                        val angleOffsetX = if (index % 2 == 0) -r * 0.95f else r * 0.95f
-                        val angleOffsetY = if ((index / 2) % 2 == 0) -r * 0.85f else r * 0.85f
-                        Offset(angleOffsetX, angleOffsetY)
+                        val ox = if (index % 2 == 0) -r * 0.95f else r * 0.95f
+                        val oy = if ((index / 2) % 2 == 0) -r * 0.85f else r * 0.85f
+                        Offset(ox, oy)
                     }
-                    val center = cellCenter + offset
-                    val player = state.players.firstOrNull { it.seatIndex == token.seat }
-                    val fill = Color(player?.colorToken?.primaryHex ?: 0xFFD6A84B)
-                    val dark = Color(player?.colorToken?.darkHex ?: 0xFF7D5A14)
-                    val isMovable = token.seat == activeSeat && token.tokenIndex in legalTokenIndices
+                    val targetCenter = cellCenter + offset
+                    val isMoving = isTokenMove &&
+                        lastMove.seatIndex == seat &&
+                        lastMove.tokenIndex == tokenIdx &&
+                        progress < 1f
 
-                    if (isMovable) {
-                        drawCircle(extended.success.copy(alpha = 0.35f), radius = r * 1.48f * pulse, center = center)
-                        drawCircle(extended.success, radius = r * 1.32f, center = center, style = Stroke(2.dp.toPx()))
+                    var airLift = 0f
+                    val drawCenter = if (isMoving) {
+                        val fromS = lastMove.fromStep ?: -1
+                        val toS = lastMove.toStep ?: 0
+                        val waypoints = if (fromS < 0) {
+                            listOf(
+                                cellCenterOffset(ChowkaBaraBoard.getHomeCellForSeat(seat, totalPlayers)),
+                                targetCenter
+                            )
+                        } else {
+                            buildList {
+                                for (s in fromS..toS) {
+                                    add(cellCenterOffset(ChowkaBaraBoard.getCellAtStep(seat, totalPlayers, s)))
+                                }
+                            }.let { pts ->
+                                if (pts.size >= 2) pts.dropLast(1) + targetCenter else listOf(targetCenter)
+                            }
+                        }
+                        val (pos, lift) = PieceMovementAnimator.positionAlongPath(
+                            waypoints = waypoints,
+                            progress = progress,
+                            motionScale = motionScale,
+                            hopHeightPerStep = cellSize * 0.28f
+                        )
+                        airLift = lift
+                        pos
+                    } else targetCenter
+
+                    if (isMoving) {
+                        val toStep = lastMove.toStep ?: 0
+                        val isHome = toStep >= ChowkaBaraBoard.FINISH_STEP
+                        val isSafe = cell in ChowkaBaraBoard.safeCells
+                        if (isHome || isSafe) {
+                            drawMilestonePulse(targetCenter, r, progress, HeritageBoardPalette.BrassBright, isHome, animPrefs)
+                        } else if (animPrefs.enabled) {
+                            drawLandingRipple(targetCenter, r, progress)
+                        }
                     }
-                    drawCircle(Color.Black.copy(alpha = 0.36f), radius = r * 1.05f, center = center.copy(y = center.y + 2.dp.toPx()))
-                    drawCircle(
-                        brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.78f), fill, dark)),
+
+                    val player = state.players.firstOrNull { it.seatIndex == seat }
+                    val isMovable = seat == activeSeat && tokenIdx in legalTokenIndices
+                    if (isMovable) {
+                        drawSelectionRing(drawCenter, r * 1.28f, HeritageBoardPalette.BrassBright)
+                    }
+                    drawSculptedToken(
+                        center = drawCenter,
                         radius = r,
-                        center = center
+                        primaryColor = Color(player?.colorToken?.primaryHex ?: 0xFFD6A84B),
+                        darkColor = Color(player?.colorToken?.darkHex ?: 0xFF7D5A14),
+                        rimColor = Color(0xFFF6E7C1),
+                        isSelected = isMovable,
+                        airLift = airLift
                     )
-                    drawCircle(Color(0xFF101827), radius = r, center = center, style = Stroke(1.3.dp.toPx()))
                 }
             }
         }

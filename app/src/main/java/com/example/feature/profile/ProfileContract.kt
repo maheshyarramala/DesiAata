@@ -60,6 +60,7 @@ sealed interface ProfileUiEvent {
     data class MusicVolumeChanged(val volume: Float) : ProfileUiEvent
     data class ToggleHaptics(val enabled: Boolean) : ProfileUiEvent
     data class ToggleAnimations(val enabled: Boolean) : ProfileUiEvent
+    data class SelectAnimationIntensity(val intensity: com.example.core.animation.AnimationIntensity) : ProfileUiEvent
     data class ToggleConfirmExit(val enabled: Boolean) : ProfileUiEvent
     data class ToggleConfirmRestart(val enabled: Boolean) : ProfileUiEvent
     data class SelectLanguage(val language: AppLanguage) : ProfileUiEvent

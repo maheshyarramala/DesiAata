@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
@@ -12,7 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -22,31 +21,40 @@ import com.example.core.designsystem.DesiAataThemeTokens
 
 /**
  * Subtle traditional Indian geometric jaali diamond lattice drawn behind containers.
+ * Uses drawWithCache so geometry is built once per layout size rather than every frame.
  */
 fun Modifier.indianJaaliPattern(
     tint: Color,
-    cellSizeDp: Float = 28f
-): Modifier = this.drawBehind {
+    cellSizeDp: Float = 32f
+): Modifier = this.drawWithCache {
     val step = cellSizeDp.dp.toPx()
-    if (step <= 0f) return@drawBehind
-    val half = step / 2f
-    val stroke = Stroke(width = 1.dp.toPx())
+    if (step <= 0f || tint.alpha <= 0f) {
+        return@drawWithCache onDrawBehind {}
+    }
+    val half = step * 0.225f
+    val dotRadius = 1.1.dp.toPx()
+    val stroke = Stroke(width = 0.9.dp.toPx())
+    val latticePath = Path()
+    val centers = ArrayList<Offset>()
     var x = 0f
     while (x <= size.width + step) {
         var y = 0f
         while (y <= size.height + step) {
-            val path = Path().apply {
-                moveTo(x, y - half * 0.45f)
-                lineTo(x + half * 0.45f, y)
-                lineTo(x, y + half * 0.45f)
-                lineTo(x - half * 0.45f, y)
-                close()
-            }
-            drawPath(path = path, color = tint, style = stroke)
-            drawCircle(color = tint, radius = 1.2.dp.toPx(), center = Offset(x, y))
+            latticePath.moveTo(x, y - half)
+            latticePath.lineTo(x + half, y)
+            latticePath.lineTo(x, y + half)
+            latticePath.lineTo(x - half, y)
+            latticePath.close()
+            centers.add(Offset(x, y))
             y += step
         }
         x += step
+    }
+    onDrawBehind {
+        drawPath(path = latticePath, color = tint, style = stroke)
+        for (i in centers.indices) {
+            drawCircle(color = tint, radius = dotRadius, center = centers[i])
+        }
     }
 }
 

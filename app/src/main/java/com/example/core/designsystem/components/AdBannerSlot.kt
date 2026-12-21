@@ -79,18 +79,25 @@ fun AdBannerSlot(
                 }
                 if (adView != null) {
                     DisposableEffect(lifecycleOwner, adView) {
+                        var isDestroyed = false
+                        fun destroyOnce() {
+                            if (!isDestroyed) {
+                                isDestroyed = true
+                                runCatching { adView.destroy() }
+                            }
+                        }
                         val observer = LifecycleEventObserver { _, event ->
                             when (event) {
-                                Lifecycle.Event.ON_RESUME -> runCatching { adView.resume() }
-                                Lifecycle.Event.ON_PAUSE -> runCatching { adView.pause() }
-                                Lifecycle.Event.ON_DESTROY -> runCatching { adView.destroy() }
+                                Lifecycle.Event.ON_RESUME -> if (!isDestroyed) runCatching { adView.resume() }
+                                Lifecycle.Event.ON_PAUSE -> if (!isDestroyed) runCatching { adView.pause() }
+                                Lifecycle.Event.ON_DESTROY -> destroyOnce()
                                 else -> Unit
                             }
                         }
                         lifecycleOwner.lifecycle.addObserver(observer)
                         onDispose {
                             lifecycleOwner.lifecycle.removeObserver(observer)
-                            runCatching { adView.destroy() }
+                            destroyOnce()
                         }
                     }
                     AndroidView(

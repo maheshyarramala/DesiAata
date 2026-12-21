@@ -58,9 +58,7 @@ class DesiAataUiAndNavigationTest {
     fun `home screen renders DesiAata branding and featured Puli Meka`() {
         composeTestRule.onNodeWithTag("home_hero_banner").assertIsDisplayed()
         composeTestRule.onNodeWithText("DesiAata").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("home_screen_list")
-            .performScrollToNode(hasTestTag("featured_puli_meka_card"))
-        composeTestRule.onNodeWithTag("featured_puli_meka_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_quick_play_button").assertIsDisplayed()
     }
 
     @Test

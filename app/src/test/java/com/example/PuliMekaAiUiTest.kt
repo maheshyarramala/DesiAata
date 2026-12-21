@@ -58,16 +58,13 @@ class PuliMekaAiUiTest {
             playerRepository.setOnboardingCompleted(true)
             puliMekaMatchRepository.ensureRulesetsSeeded()
         }
-        waitForTag("home_screen_list")
-        composeTestRule.onNodeWithTag("home_screen_list")
-            .performScrollToNode(hasTestTag("featured_puli_meka_card"))
-        waitForTag("featured_puli_meka_card")
+        waitForTag("home_quick_play_button")
     }
 
     @Test
     fun `setup Play Against AI flows into match AI responds automatically undo rolls back and resume restores AI mode`() {
         // 1. Navigate to Puli Meka Intro -> Setup
-        composeTestRule.onNodeWithTag("featured_puli_meka_card").performClick()
+        composeTestRule.onNodeWithTag("home_quick_play_button").performClick()
         waitForTag("puli_meka_play_offline_button")
         composeTestRule.onNodeWithTag("puli_meka_play_offline_button").performClick()
         waitForTag("setup_mode_HUMAN_VS_AI")

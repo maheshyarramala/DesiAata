@@ -1,6 +1,7 @@
 package com.example.feature.traditional.play
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,9 +30,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.core.animation.VictoryGoldShimmerOverlay
+import com.example.core.animation.rememberVictoryEntranceProgress
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.core.designsystem.components.StatusPill
 import com.example.core.designsystem.withScriptFallback
@@ -206,15 +211,36 @@ fun TraditionalVictoryDialog(
     }
     val reason = snapshot.endReason ?: "Match completed."
     val icon = if (winnerName == null) Icons.Rounded.Handshake else Icons.Rounded.EmojiEvents
+    val entrance = rememberVictoryEntranceProgress(snapshot.matchId)
 
     AlertDialog(
         onDismissRequest = {},
+        modifier = Modifier.graphicsLayer {
+            val scale = 0.94f + 0.06f * entrance
+            scaleX = scale
+            scaleY = scale
+            alpha = entrance
+        },
         icon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (winnerName != null) {
+                    VictoryGoldShimmerOverlay(
+                        triggerKey = snapshot.matchId,
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
         },
         title = {
             Text(

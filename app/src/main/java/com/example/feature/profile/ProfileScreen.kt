@@ -707,17 +707,47 @@ fun ProfileScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Gameplay & Safety Prompts",
+                            text = "Gameplay & Animation",
                             style = MaterialTheme.typography.titleMedium
                         )
                     }
                     PreferenceSwitchRow(
-                        title = "Board Animations",
-                        subtitle = "Smooth transitions on token moves and dice rolls",
+                        title = "Animations",
+                        subtitle = "Smooth piece motion, dice rolls & capture feedback",
                         checked = prefs?.animationsEnabled ?: true,
                         onCheckedChange = { onEvent(ProfileUiEvent.ToggleAnimations(it)) },
                         testTag = "animations_toggle_switch"
                     )
+                    val animsOn = prefs?.animationsEnabled ?: true
+                    val currentIntensity = prefs?.animationIntensity ?: com.example.core.animation.AnimationIntensity.STANDARD
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Animation Intensity",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.example.core.animation.AnimationIntensity.entries.forEach { option ->
+                                val selected = currentIntensity == option
+                                FilterChip(
+                                    selected = selected,
+                                    enabled = animsOn,
+                                    onClick = { onEvent(ProfileUiEvent.SelectAnimationIntensity(option)) },
+                                    leadingIcon = if (selected) {
+                                        {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    label = { Text(option.displayName) },
+                                    modifier = Modifier.testTag("settings_intensity_${option.name}")
+                                )
+                            }
+                        }
+                    }
                     HorizontalDivider()
                     PreferenceSwitchRow(
                         title = "Confirm Match Restart",

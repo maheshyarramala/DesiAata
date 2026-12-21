@@ -1,11 +1,13 @@
 package com.example.feature.pulimeka.play
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -23,8 +25,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.core.animation.VictoryGoldShimmerOverlay
+import com.example.core.animation.rememberVictoryEntranceProgress
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.core.designsystem.withScriptFallback
 import com.example.domain.game.games.pulimeka.PuliMekaGameState
@@ -142,15 +147,36 @@ fun PuliMekaVictoryDialog(
         null -> ""
     }
     val icon = if (winner is PuliMekaWinner.Draw) Icons.Rounded.Handshake else Icons.Rounded.EmojiEvents
+    val entrance = rememberVictoryEntranceProgress(state.matchId)
 
     AlertDialog(
         onDismissRequest = {},
+        modifier = Modifier.graphicsLayer {
+            val scale = 0.94f + 0.06f * entrance
+            scaleX = scale
+            scaleY = scale
+            alpha = entrance
+        },
         icon = {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (winner is PuliMekaWinner.PlayerVictory) {
+                    VictoryGoldShimmerOverlay(
+                        triggerKey = state.matchId,
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
         },
         title = {
             Text(

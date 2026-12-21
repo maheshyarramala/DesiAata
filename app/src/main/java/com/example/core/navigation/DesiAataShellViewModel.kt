@@ -34,6 +34,9 @@ class DesiAataShellViewModel @Inject constructor(
     private val _animationsEnabled = MutableStateFlow(true)
     val animationsEnabled: StateFlow<Boolean> = _animationsEnabled.asStateFlow()
 
+    private val _animationPreferences = MutableStateFlow(com.example.core.animation.AnimationPreferences())
+    val animationPreferences: StateFlow<com.example.core.animation.AnimationPreferences> = _animationPreferences.asStateFlow()
+
     private val pendingQueue = ArrayDeque<UnlockedAchievementBanner>()
     private var dismissJob: Job? = null
 
@@ -42,6 +45,12 @@ class DesiAataShellViewModel @Inject constructor(
             playerRepository.observeUserPreferences().collect { prefs ->
                 _hasCompletedOnboarding.value = prefs.hasCompletedOnboarding
                 _animationsEnabled.value = prefs.animationsEnabled
+                _animationPreferences.value = com.example.core.animation.AnimationPreferences(
+                    enabled = prefs.animationsEnabled,
+                    intensity = prefs.animationIntensity,
+                    soundEnabled = prefs.soundEnabled,
+                    hapticsEnabled = prefs.hapticsEnabled
+                )
                 soundEngine.applySettings(
                     sfxEnabled = prefs.soundEnabled,
                     sfxVolume = prefs.sfxVolume,

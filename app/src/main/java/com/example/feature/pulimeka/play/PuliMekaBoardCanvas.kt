@@ -1,29 +1,15 @@
 package com.example.feature.pulimeka.play
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -34,12 +20,24 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.example.core.animation.CaptureAnimation.drawCaptureGhostAndImpact
+import com.example.core.animation.CaptureAnimation.drawMilestonePulse
+import com.example.core.animation.LocalAnimationPreferences
+import com.example.core.animation.PieceMotionType
+import com.example.core.animation.PieceMovementAnimator
+import com.example.core.animation.rememberGameAnimationController
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.domain.game.games.pulimeka.PuliMekaBoardTopology
 import com.example.domain.game.games.pulimeka.PuliMekaMove
 import com.example.domain.game.games.pulimeka.PuliMekaMoveType
 import com.example.domain.game.games.pulimeka.PuliMekaPieceType
 import com.example.domain.game.games.pulimeka.PuliMekaStandardBoard
+import com.example.feature.traditional.boards.HeritageBoardPalette
+import com.example.feature.traditional.boards.Tabletop3DBoardFrame
+import com.example.feature.traditional.boards.cachedBoardSurface
+import com.example.feature.traditional.boards.drawLandingRipple
+import com.example.feature.traditional.boards.drawLegalHalo
+import com.example.feature.traditional.boards.drawSelectionRing
 import kotlin.math.hypot
 
 @Composable
@@ -55,48 +53,101 @@ fun PuliMekaBoardCanvas(
     modifier: Modifier = Modifier
 ) {
     val extended = DesiAataThemeTokens.colors
-    val moveAnimProgress = remember { Animatable(1f) }
-    val lastAnimatedMoveKey = lastMove?.let { "${it.moveNumber}_${it.fromNodeId}_${it.toNodeId}" }
-
-    LaunchedEffect(lastAnimatedMoveKey) {
-        if (lastMove != null) {
-            moveAnimProgress.snapTo(0f)
-            moveAnimProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
-            )
-        }
+    val animPrefs = LocalAnimationPreferences.current
+    val lastAnimatedMoveKey = lastMove?.let { "${it.moveNumber}_${it.fromNodeId}_${it.toNodeId}_${it.capturedNodeId}" }
+    val moveDurationMs = when {
+        lastMove == null -> 0
+        lastMove.capturedNodeId != null -> 340
+        lastMove.moveType == PuliMekaMoveType.PLACE_GOAT -> 240
+        else -> 280
     }
-
-    val pulseTransition = rememberInfiniteTransition(label = "selection_pulse")
-    val selectionPulse by pulseTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_scale"
+    val moveController = rememberGameAnimationController(
+        triggerKey = lastAnimatedMoveKey,
+        shouldAnimate = lastMove != null,
+        baseDurationMs = moveDurationMs
     )
+    val nodeMap = remember(topology) { topology.nodes.associateBy { it.id } }
+    val goatHornsPath = remember { Path() }
 
-    val tigerPrimary = Color(0xFFD66A2D)
-    val tigerDark = Color(0xFF6B280D)
-    val tigerGold = Color(0xFFF4C56A)
-    val goatIvory = Color(0xFFF8F1E3)
-    val goatRim = Color(0xFFC5963E)
-    val captureHighlight = Color(0xFFEF5350)
+    val currentOnNodeTapped by rememberUpdatedState(onNodeTapped)
+    val currentTopology by rememberUpdatedState(topology)
+
+    val tigerLacquer = Color(0xFFC23B1B)
+    val tigerDeep = Color(0xFF5A1607)
+    val tigerGold = HeritageBoardPalette.BrassBright
+    val goatIvory = Color(0xFFFBF5E8)
+    val goatRim = Color(0xFFC6973E)
+    val captureHighlight = Color(0xFFFF5A52)
     val legalHighlight = extended.success
 
-    Box(
+    Tabletop3DBoardFrame(
+        inlayColor = HeritageBoardPalette.BrassBright,
         modifier = modifier
-            .aspectRatio(1f)
-            .clip(MaterialTheme.shapes.large)
-            .border(
-                width = 2.dp,
-                color = extended.boardInlayLine.copy(alpha = 0.65f),
-                shape = MaterialTheme.shapes.large
-            )
     ) {
+        // Layer 1: Warm honey-walnut teak surface with engraved brass channels & carved wells (cached once)
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .cachedBoardSurface(
+                    woodLight = HeritageBoardPalette.TeakLight,
+                    woodDark = HeritageBoardPalette.TeakDark,
+                    inlayColor = HeritageBoardPalette.BrassBright
+                ) {
+                    val minSide = minOf(size.width, size.height)
+                    val pad = minSide * 0.06f
+                    val boardSpan = minSide - (pad * 2f)
+
+                    fun nodeOffset(nodeId: String): Offset? {
+                        val node = topology.getNode(nodeId) ?: return null
+                        return Offset(
+                            x = pad + node.normalizedX * boardSpan,
+                            y = pad + node.normalizedY * boardSpan
+                        )
+                    }
+
+                    val edgeStroke = maxOf(2.4.dp.toPx(), boardSpan * 0.008f)
+                    topology.edges.forEach { edge ->
+                        val start = nodeOffset(edge.fromNodeId) ?: return@forEach
+                        val end = nodeOffset(edge.toNodeId) ?: return@forEach
+                        // Deep carved shadow groove
+                        drawLine(
+                            color = Color.Black.copy(alpha = 0.44f),
+                            start = Offset(start.x, start.y + 1.8.dp.toPx()),
+                            end = Offset(end.x, end.y + 1.8.dp.toPx()),
+                            strokeWidth = edgeStroke * 1.55f,
+                            cap = StrokeCap.Round
+                        )
+                        // Burnished brass bar
+                        drawLine(
+                            color = HeritageBoardPalette.BrassMid,
+                            start = start,
+                            end = end,
+                            strokeWidth = edgeStroke,
+                            cap = StrokeCap.Round
+                        )
+                        // Top specular glint line along brass inlay
+                        drawLine(
+                            color = HeritageBoardPalette.BrassBright.copy(alpha = 0.55f),
+                            start = Offset(start.x, start.y - 0.5.dp.toPx()),
+                            end = Offset(end.x, end.y - 0.5.dp.toPx()),
+                            strokeWidth = edgeStroke * 0.35f,
+                            cap = StrokeCap.Round
+                        )
+                    }
+
+                    // Recessed circular stone sockets — clean & serene even with zero hint overlays
+                    val socketRadius = boardSpan * 0.024f
+                    topology.nodes.forEach { node ->
+                        val pos = nodeOffset(node.id) ?: return@forEach
+                        drawCircle(Color.Black.copy(alpha = 0.48f), radius = socketRadius * 1.24f, center = Offset(pos.x, pos.y + 0.8.dp.toPx()))
+                        drawCircle(Color(0xFF2B170A), radius = socketRadius * 1.1f, center = pos)
+                        drawCircle(HeritageBoardPalette.BrassBright.copy(alpha = 0.78f), radius = socketRadius, center = pos, style = Stroke(1.4.dp.toPx()))
+                        drawCircle(Color(0xFF4A2A14), radius = socketRadius * 0.42f, center = pos)
+                    }
+                }
+        )
+
+        // Layer 2: Dynamic 3D sculpted pieces, parabolic jump arcs, ripples & clean selected-only hints
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -105,9 +156,10 @@ fun PuliMekaBoardCanvas(
                     contentDescription =
                         "Puli Meka board with ${boardOccupancy.count { it.value == PuliMekaPieceType.TIGER }} tigers and ${boardOccupancy.count { it.value == PuliMekaPieceType.GOAT }} goats placed"
                 }
-                .pointerInput(topology, interactive) {
+                .pointerInput(interactive) {
                     if (!interactive) return@pointerInput
                     detectTapGestures { tapOffset ->
+                        val activeTopology = currentTopology
                         val minSide = minOf(size.width, size.height).toFloat()
                         val pad = minSide * 0.06f
                         val boardSpan = minSide - (pad * 2f)
@@ -115,7 +167,7 @@ fun PuliMekaBoardCanvas(
 
                         var nearestId: String? = null
                         var nearestDist = Float.MAX_VALUE
-                        topology.nodes.forEach { node ->
+                        activeTopology.nodes.forEach { node ->
                             val cx = pad + node.normalizedX * boardSpan
                             val cy = pad + node.normalizedY * boardSpan
                             val dist = hypot(tapOffset.x - cx, tapOffset.y - cy)
@@ -125,7 +177,7 @@ fun PuliMekaBoardCanvas(
                             }
                         }
                         if (nearestId != null && nearestDist <= hitRadius) {
-                            onNodeTapped(nearestId)
+                            currentOnNodeTapped(nearestId)
                         }
                     }
                 }
@@ -133,191 +185,135 @@ fun PuliMekaBoardCanvas(
             val minSide = minOf(size.width, size.height)
             val pad = minSide * 0.06f
             val boardSpan = minSide - (pad * 2f)
+            val edgeStroke = maxOf(2.4.dp.toPx(), boardSpan * 0.008f)
 
             fun nodeOffset(nodeId: String): Offset? {
-                val node = topology.getNode(nodeId) ?: return null
+                val node = nodeMap[nodeId] ?: return null
                 return Offset(
                     x = pad + node.normalizedX * boardSpan,
                     y = pad + node.normalizedY * boardSpan
                 )
             }
 
-            // 1. Carved teakwood surface
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        extended.boardWoodLight,
-                        extended.boardWoodDark,
-                        extended.boardWoodLight.copy(alpha = 0.92f)
-                    )
-                )
-            )
-
-            // Subtle inner brass border frame
-            val frameInset = minSide * 0.024f
-            drawRoundRect(
-                color = extended.boardInlayLine.copy(alpha = 0.42f),
-                topLeft = Offset(frameInset, frameInset),
-                size = Size(size.width - frameInset * 2f, size.height - frameInset * 2f),
-                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
-                style = Stroke(width = 1.5.dp.toPx())
-            )
-
-            // Subtle decorative wood grain bands
-            for (band in 1..6) {
-                val y = size.height * (band / 7f)
-                drawLine(
-                    color = Color.Black.copy(alpha = 0.08f),
-                    start = Offset(frameInset, y),
-                    end = Offset(size.width - frameInset, y),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
-
-            // 2. Brass inlay edges connecting board intersections
-            val edgeStroke = maxOf(2.dp.toPx(), boardSpan * 0.0065f)
-            topology.edges.forEach { edge ->
-                val start = nodeOffset(edge.fromNodeId) ?: return@forEach
-                val end = nodeOffset(edge.toNodeId) ?: return@forEach
-                drawLine(
-                    color = extended.boardInlayLine.copy(alpha = 0.85f),
-                    start = start,
-                    end = end,
-                    strokeWidth = edgeStroke,
-                    cap = StrokeCap.Round
-                )
-            }
-
-            // 3. Last move trail indicator
+            // Subtle last move trail + animated capture ghost removal
+            val progress = moveController.value
+            val pieceRadius = boardSpan * 0.047f
             if (lastMove != null) {
                 val toPos = nodeOffset(lastMove.toNodeId)
                 val fromPos = lastMove.fromNodeId?.let { nodeOffset(it) }
                 if (fromPos != null && toPos != null) {
                     drawLine(
-                        color = tigerGold.copy(alpha = 0.65f),
+                        color = tigerGold.copy(alpha = 0.42f),
                         start = fromPos,
                         end = toPos,
-                        strokeWidth = edgeStroke * 2.2f,
+                        strokeWidth = edgeStroke * 1.8f,
                         cap = StrokeCap.Round
                     )
-                    drawCircle(
-                        color = tigerGold.copy(alpha = 0.35f),
-                        radius = boardSpan * 0.025f,
-                        center = fromPos
-                    )
+                    drawCircle(tigerGold.copy(alpha = 0.36f), radius = boardSpan * 0.018f, center = fromPos)
                 }
                 if (lastMove.capturedNodeId != null) {
                     nodeOffset(lastMove.capturedNodeId)?.let { capturedPos ->
-                        drawCircle(
-                            color = captureHighlight.copy(alpha = 0.55f),
-                            radius = boardSpan * 0.038f,
-                            center = capturedPos,
-                            style = Stroke(width = 2.dp.toPx())
-                        )
+                        if (progress < 1f) {
+                            drawCaptureGhostAndImpact(
+                                center = capturedPos,
+                                baseRadius = pieceRadius * 0.88f,
+                                progress = progress,
+                                pieceColor = goatIvory,
+                                preferences = animPrefs
+                            )
+                        } else {
+                            drawCircle(captureHighlight.copy(alpha = 0.55f), radius = boardSpan * 0.032f, center = capturedPos, style = Stroke(2.dp.toPx()))
+                        }
                     }
                 }
             }
 
-            // 4. Intersection sockets & legal destination rings
-            val socketRadius = boardSpan * 0.022f
-            val legalRingRadius = boardSpan * 0.041f
-            topology.nodes.forEach { node ->
-                val pos = nodeOffset(node.id) ?: return@forEach
-                drawCircle(
-                    color = Color(0xFF19100B),
-                    radius = socketRadius * 1.15f,
-                    center = pos
-                )
-                drawCircle(
-                    color = extended.boardInlayLine.copy(alpha = 0.9f),
-                    radius = socketRadius,
-                    center = pos,
-                    style = Stroke(width = 1.6.dp.toPx())
-                )
-
-                val isCaptureTarget = node.id in captureDestinations
-                val isLegalTarget = node.id in legalDestinations
-                if (isCaptureTarget) {
-                    drawCircle(
-                        color = captureHighlight.copy(alpha = 0.28f),
-                        radius = legalRingRadius * 1.08f,
-                        center = pos
-                    )
-                    drawCircle(
-                        color = captureHighlight,
-                        radius = legalRingRadius,
-                        center = pos,
-                        style = Stroke(width = 2.6.dp.toPx())
-                    )
-                } else if (isLegalTarget) {
-                    drawCircle(
-                        color = legalHighlight.copy(alpha = 0.24f),
-                        radius = legalRingRadius,
-                        center = pos
-                    )
-                    drawCircle(
-                        color = legalHighlight,
-                        radius = legalRingRadius * 0.92f,
-                        center = pos,
-                        style = Stroke(width = 2.2.dp.toPx())
-                    )
+            // Show crisp minimal target shapes ONLY when a piece is selected to move (non-color distinction: solid dot vs thick capture ring + crosshair)
+            if (selectedNodeId != null) {
+                val dotRadius = boardSpan * 0.042f
+                captureDestinations.forEach { nodeId ->
+                    nodeOffset(nodeId)?.let {
+                        drawSelectionRing(it, dotRadius * 0.94f, captureHighlight)
+                        drawCircle(captureHighlight, radius = dotRadius * 0.22f, center = it)
+                    }
+                }
+                legalDestinations.forEach { nodeId ->
+                    if (nodeId !in captureDestinations) {
+                        nodeOffset(nodeId)?.let { drawLegalHalo(it, dotRadius, legalHighlight, 0.95f) }
+                    }
                 }
             }
 
-            // 5. Render pieces (animating the latest moved/placed piece)
-            val pieceRadius = boardSpan * 0.043f
-            val progress = moveAnimProgress.value
+            val motionScale = animPrefs.motionScale()
+            val lastMotionType = when {
+                lastMove == null -> PieceMotionType.SLIDE
+                lastMove.moveType == PuliMekaMoveType.PLACE_GOAT -> PieceMotionType.DROP_IN
+                lastMove.capturedNodeId != null -> PieceMotionType.ARC_JUMP
+                else -> PieceMotionType.SLIDE
+            }
 
             boardOccupancy.forEach { (nodeId, pieceType) ->
                 val targetPos = nodeOffset(nodeId) ?: return@forEach
                 val isAnimatingTarget = lastMove?.toNodeId == nodeId && progress < 1f
-                val drawCenter = if (isAnimatingTarget && lastMove?.fromNodeId != null) {
-                    val startPos = nodeOffset(lastMove.fromNodeId)
+                val moveFromId = if (isAnimatingTarget) lastMove.fromNodeId else null
+
+                val drawCenter = if (moveFromId != null) {
+                    val startPos = nodeOffset(moveFromId)
                     if (startPos != null) {
-                        Offset(
-                            x = startPos.x + (targetPos.x - startPos.x) * progress,
-                            y = startPos.y + (targetPos.y - startPos.y) * progress
+                        PieceMovementAnimator.positionAt(
+                            from = startPos,
+                            to = targetPos,
+                            progress = progress,
+                            motionType = lastMotionType,
+                            motionScale = motionScale
                         )
                     } else targetPos
                 } else {
                     targetPos
                 }
 
-                val isPlacementPop = isAnimatingTarget && lastMove?.moveType == PuliMekaMoveType.PLACE_GOAT
+                val airLift = if (isAnimatingTarget) {
+                    PieceMovementAnimator.airLiftAt(progress, lastMotionType, boardSpan, motionScale)
+                } else 0f
+
+                if (isAnimatingTarget) {
+                    if (lastMove.capturedNodeId != null) {
+                        drawMilestonePulse(targetPos, pieceRadius, progress, captureHighlight, false, animPrefs)
+                    } else if (animPrefs.enabled) {
+                        drawLandingRipple(targetPos, pieceRadius, progress, tigerGold)
+                    }
+                }
+
+                val isSelected = selectedNodeId == nodeId
                 val scale = when {
-                    isPlacementPop -> 0.58f + (0.42f * progress)
-                    selectedNodeId == nodeId -> 1.12f
+                    isAnimatingTarget -> PieceMovementAnimator.scaleAt(progress, lastMotionType, motionScale)
+                    isSelected -> 1.09f
                     else -> 1f
                 }
 
-                if (selectedNodeId == nodeId) {
-                    drawCircle(
-                        color = tigerGold.copy(alpha = 0.34f),
-                        radius = pieceRadius * 1.45f * selectionPulse,
-                        center = drawCenter
-                    )
-                    drawCircle(
-                        color = tigerGold,
-                        radius = pieceRadius * 1.32f,
-                        center = drawCenter,
-                        style = Stroke(width = 2.5.dp.toPx())
-                    )
+                if (isSelected) {
+                    drawSelectionRing(drawCenter, pieceRadius * 1.24f, tigerGold)
                 }
 
                 when (pieceType) {
-                    PuliMekaPieceType.TIGER -> drawTigerToken(
+                    PuliMekaPieceType.TIGER -> draw3DTigerPiece(
                         center = drawCenter,
                         radius = pieceRadius * scale,
-                        primary = tigerPrimary,
-                        dark = tigerDark,
-                        gold = tigerGold
+                        lacquer = tigerLacquer,
+                        deep = tigerDeep,
+                        gold = tigerGold,
+                        lifted = isSelected,
+                        airLift = airLift
                     )
-                    PuliMekaPieceType.GOAT -> drawGoatToken(
+                    PuliMekaPieceType.GOAT -> draw3DGoatPiece(
                         center = drawCenter,
-                        radius = pieceRadius * 0.88f * scale,
+                        radius = pieceRadius * 0.90f * scale,
                         ivory = goatIvory,
                         rim = goatRim,
-                        dark = Color(0xFF3E2B14)
+                        dark = Color(0xFF4A2E14),
+                        lifted = isSelected,
+                        airLift = airLift,
+                        hornsPath = goatHornsPath
                     )
                 }
             }
@@ -325,91 +321,103 @@ fun PuliMekaBoardCanvas(
     }
 }
 
-private fun DrawScope.drawTigerToken(
+/**
+ * Ornate sculpted 3D Indian Tiger token (crimson-lacquer dome, sculpted ears, gold tiger stripes, amber eyes).
+ */
+private fun DrawScope.draw3DTigerPiece(
     center: Offset,
     radius: Float,
-    primary: Color,
-    dark: Color,
-    gold: Color
+    lacquer: Color,
+    deep: Color,
+    gold: Color,
+    lifted: Boolean,
+    airLift: Float
 ) {
-    // Drop shadow
+    val lift = airLift + if (lifted) radius * 0.28f else 0f
+    val c = Offset(center.x, center.y - lift)
+    val shadowScale = 1.06f + (lift / maxOf(radius, 1f)) * 0.25f
+    val shadowAlpha = (0.45f - (lift / maxOf(radius, 1f)) * 0.15f).coerceIn(0.16f, 0.45f)
+
+    // Detached board shadow
     drawCircle(
-        color = Color.Black.copy(alpha = 0.38f),
-        radius = radius * 1.05f,
-        center = Offset(center.x, center.y + radius * 0.14f)
+        color = Color.Black.copy(alpha = shadowAlpha),
+        radius = radius * shadowScale,
+        center = Offset(center.x + radius * 0.10f + lift * 0.2f, center.y + radius * 0.24f + lift * 0.14f)
     )
-    // Main carved bronze body
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(primary, dark),
-            center = Offset(center.x - radius * 0.25f, center.y - radius * 0.25f),
-            radius = radius * 1.25f
-        ),
-        radius = radius,
-        center = center
-    )
-    // Brass outer ring
-    drawCircle(
-        color = gold,
-        radius = radius,
-        center = center,
-        style = Stroke(width = maxOf(1.8f, radius * 0.14f))
-    )
-    // Stylized tiger crown/claw stripes inside token
-    val stripeStroke = maxOf(1.6f, radius * 0.12f)
-    val crownPath = Path().apply {
-        moveTo(center.x - radius * 0.44f, center.y + radius * 0.26f)
-        lineTo(center.x - radius * 0.26f, center.y - radius * 0.30f)
-        lineTo(center.x, center.y + radius * 0.04f)
-        lineTo(center.x + radius * 0.26f, center.y - radius * 0.30f)
-        lineTo(center.x + radius * 0.44f, center.y + radius * 0.26f)
-    }
-    drawPath(
-        path = crownPath,
-        color = gold,
-        style = Stroke(width = stripeStroke, cap = StrokeCap.Round)
-    )
+    // Extruded mahogany thickness base
+    drawCircle(color = deep, radius = radius, center = Offset(c.x, c.y + radius * 0.22f))
+    drawCircle(color = Color.Black.copy(alpha = 0.26f), radius = radius * 0.99f, center = Offset(c.x, c.y + radius * 0.11f))
+
+    // Crimson-bronze dome
+    drawCircle(color = lacquer, radius = radius, center = c)
+    drawCircle(color = Color(0xFFFF8F52).copy(alpha = 0.24f), radius = radius * 0.72f, center = Offset(c.x - radius * 0.1f, c.y - radius * 0.18f))
+
+    // Sculpted gold rim
+    drawCircle(color = gold, radius = radius, center = c, style = Stroke(width = maxOf(1.6f, radius * 0.13f)))
+
+    // Tiger head silhouette: rounded ears + forehead/cheek stripes + fierce eyes
+    val earR = radius * 0.21f
+    drawCircle(color = gold, radius = earR, center = Offset(c.x - radius * 0.44f, c.y - radius * 0.36f))
+    drawCircle(color = deep, radius = earR * 0.56f, center = Offset(c.x - radius * 0.44f, c.y - radius * 0.36f))
+    drawCircle(color = gold, radius = earR, center = Offset(c.x + radius * 0.44f, c.y - radius * 0.36f))
+    drawCircle(color = deep, radius = earR * 0.56f, center = Offset(c.x + radius * 0.44f, c.y - radius * 0.36f))
+
+    // Inner tiger face crest
+    drawCircle(color = Color(0xFFE07A2F), radius = radius * 0.48f, center = Offset(c.x, c.y + radius * 0.04f))
+    val stripe = maxOf(1.2f, radius * 0.085f)
+    // Forehead stripes
+    drawLine(deep, Offset(c.x, c.y - radius * 0.38f), Offset(c.x, c.y - radius * 0.16f), strokeWidth = stripe, cap = StrokeCap.Round)
+    drawLine(deep, Offset(c.x - radius * 0.18f, c.y - radius * 0.32f), Offset(c.x - radius * 0.10f, c.y - radius * 0.16f), strokeWidth = stripe * 0.85f, cap = StrokeCap.Round)
+    drawLine(deep, Offset(c.x + radius * 0.18f, c.y - radius * 0.32f), Offset(c.x + radius * 0.10f, c.y - radius * 0.16f), strokeWidth = stripe * 0.85f, cap = StrokeCap.Round)
+    // Cheek stripes
+    drawLine(deep, Offset(c.x - radius * 0.42f, c.y + radius * 0.10f), Offset(c.x - radius * 0.24f, c.y + radius * 0.14f), strokeWidth = stripe * 0.85f, cap = StrokeCap.Round)
+    drawLine(deep, Offset(c.x + radius * 0.42f, c.y + radius * 0.10f), Offset(c.x + radius * 0.24f, c.y + radius * 0.14f), strokeWidth = stripe * 0.85f, cap = StrokeCap.Round)
+    // Amber eyes
+    drawCircle(Color(0xFFFFF2B8), radius = radius * 0.11f, center = Offset(c.x - radius * 0.18f, c.y + radius * 0.01f))
+    drawCircle(Color(0xFFFFF2B8), radius = radius * 0.11f, center = Offset(c.x + radius * 0.18f, c.y + radius * 0.01f))
+    drawCircle(Color(0xFF1A0803), radius = radius * 0.055f, center = Offset(c.x - radius * 0.18f, c.y + radius * 0.01f))
+    drawCircle(Color(0xFF1A0803), radius = radius * 0.055f, center = Offset(c.x + radius * 0.18f, c.y + radius * 0.01f))
+    // Nose triangle / dot
+    drawCircle(deep, radius = radius * 0.09f, center = Offset(c.x, c.y + radius * 0.22f))
+    // Specular glaze highlight
+    drawCircle(Color.White.copy(alpha = 0.36f), radius = radius * 0.16f, center = Offset(c.x - radius * 0.34f, c.y - radius * 0.48f))
 }
 
-private fun DrawScope.drawGoatToken(
+/**
+ * Ornate sculpted 3D Ivory Goat token with curved gold horns & engraved emblem.
+ */
+private fun DrawScope.draw3DGoatPiece(
     center: Offset,
     radius: Float,
     ivory: Color,
     rim: Color,
-    dark: Color
+    dark: Color,
+    lifted: Boolean,
+    airLift: Float,
+    hornsPath: Path
 ) {
-    // Drop shadow
+    val lift = airLift + if (lifted) radius * 0.24f else 0f
+    val c = Offset(center.x, center.y - lift)
+    val shadowScale = 1.05f + (lift / maxOf(radius, 1f)) * 0.24f
+    val shadowAlpha = (0.42f - (lift / maxOf(radius, 1f)) * 0.14f).coerceIn(0.15f, 0.42f)
+
     drawCircle(
-        color = Color.Black.copy(alpha = 0.34f),
-        radius = radius * 1.04f,
-        center = Offset(center.x, center.y + radius * 0.12f)
+        color = Color.Black.copy(alpha = shadowAlpha),
+        radius = radius * shadowScale,
+        center = Offset(center.x + radius * 0.08f + lift * 0.18f, center.y + radius * 0.22f + lift * 0.14f)
     )
-    // Warm ivory surface
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color.White, ivory, Color(0xFFD9C7A7)),
-            center = Offset(center.x - radius * 0.2f, center.y - radius * 0.2f),
-            radius = radius * 1.2f
-        ),
-        radius = radius,
-        center = center
-    )
-    drawCircle(
-        color = rim,
-        radius = radius,
-        center = center,
-        style = Stroke(width = maxOf(1.6f, radius * 0.14f))
-    )
-    // Inner engraved rosette circle + dot
-    drawCircle(
-        color = dark.copy(alpha = 0.72f),
-        radius = radius * 0.48f,
-        center = center,
-        style = Stroke(width = maxOf(1.2f, radius * 0.10f))
-    )
-    drawCircle(
-        color = rim,
-        radius = radius * 0.18f,
-        center = center
-    )
+    drawCircle(color = Color(0xFFB3986D), radius = radius, center = Offset(c.x, c.y + radius * 0.20f))
+    drawCircle(color = ivory, radius = radius, center = c)
+    drawCircle(color = Color.White.copy(alpha = 0.5f), radius = radius * 0.65f, center = Offset(c.x - radius * 0.12f, c.y - radius * 0.16f))
+    drawCircle(color = rim, radius = radius, center = c, style = Stroke(width = maxOf(1.5f, radius * 0.13f)))
+
+    // Reuse a single pre-allocated Path for curved gold horns (zero GC pressure during 60fps arcs)
+    hornsPath.reset()
+    hornsPath.moveTo(c.x - radius * 0.12f, c.y - radius * 0.06f)
+    hornsPath.quadraticTo(c.x - radius * 0.46f, c.y - radius * 0.48f, c.x - radius * 0.52f, c.y - radius * 0.10f)
+    hornsPath.moveTo(c.x + radius * 0.12f, c.y - radius * 0.06f)
+    hornsPath.quadraticTo(c.x + radius * 0.46f, c.y - radius * 0.48f, c.x + radius * 0.52f, c.y - radius * 0.10f)
+    drawPath(hornsPath, color = dark.copy(alpha = 0.85f), style = Stroke(width = maxOf(1.4f, radius * 0.12f), cap = StrokeCap.Round))
+    drawCircle(color = rim, radius = radius * 0.22f, center = Offset(c.x, c.y + radius * 0.16f))
+    drawCircle(color = dark.copy(alpha = 0.45f), radius = radius * 0.09f, center = Offset(c.x, c.y + radius * 0.16f))
 }

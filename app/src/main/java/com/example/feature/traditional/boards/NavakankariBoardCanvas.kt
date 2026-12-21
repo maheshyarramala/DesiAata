@@ -1,29 +1,14 @@
 package com.example.feature.traditional.boards
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -32,7 +17,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.example.core.animation.CaptureAnimation.drawCaptureGhostAndImpact
+import com.example.core.animation.LocalAnimationPreferences
+import com.example.core.animation.PieceMotionType
+import com.example.core.animation.PieceMovementAnimator
+import com.example.core.animation.rememberGameAnimationController
 import com.example.core.designsystem.DesiAataThemeTokens
+import com.example.domain.game.games.navakankari.NavakankariActionType
 import com.example.domain.game.games.navakankari.NavakankariBoard
 import com.example.domain.game.games.navakankari.NavakankariGameState
 import kotlin.math.hypot
@@ -48,35 +39,72 @@ fun NavakankariBoardCanvas(
     modifier: Modifier = Modifier
 ) {
     val extended = DesiAataThemeTokens.colors
-    val moveAnim = remember { Animatable(1f) }
-    val animKey = state.lastMove?.let { "${it.moveNumber}_${it.fromNodeId}_${it.toNodeId}" }
-
-    LaunchedEffect(animKey) {
-        if (state.lastMove != null) {
-            moveAnim.snapTo(0f)
-            moveAnim.animateTo(1f, tween(220, easing = FastOutSlowInEasing))
-        }
+    val animPrefs = LocalAnimationPreferences.current
+    val animKey = state.lastMove?.let { "${it.moveNumber}_${it.actionType}_${it.fromNodeId}_${it.toNodeId}" }
+    val baseDuration = when (state.lastMove?.actionType) {
+        NavakankariActionType.FLY -> 360
+        NavakankariActionType.PLACE -> 240
+        NavakankariActionType.CAPTURE -> 280
+        else -> 270
     }
-
-    val pulseTransition = rememberInfiniteTransition(label = "navakankari_pulse")
-    val pulse by pulseTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
-        animationSpec = infiniteRepeatable(tween(850, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "pulse"
+    val moveController = rememberGameAnimationController(
+        triggerKey = animKey,
+        shouldAnimate = state.lastMove != null,
+        baseDurationMs = baseDuration
     )
 
+    val currentOnNodeTapped by rememberUpdatedState(onNodeTapped)
     val p0Color = Color(state.players.getOrNull(0)?.colorToken?.primaryHex ?: 0xFFD6A84B)
     val p0Dark = Color(state.players.getOrNull(0)?.colorToken?.darkHex ?: 0xFF7D5A14)
     val p1Color = Color(state.players.getOrNull(1)?.colorToken?.primaryHex ?: 0xFFC47C42)
     val p1Dark = Color(state.players.getOrNull(1)?.colorToken?.darkHex ?: 0xFF6B280D)
 
-    Box(
-        modifier = modifier
-            .aspectRatio(1f)
-            .clip(MaterialTheme.shapes.large)
-            .border(2.dp, extended.boardInlayLine.copy(alpha = 0.65f), MaterialTheme.shapes.large)
-    ) {
+    Tabletop3DBoardFrame(inlayColor = HeritageBoardPalette.BrassBright, modifier = modifier) {
+        Spacer(
+            modifier = Modifier
+                .fillMaxSize()
+                .cachedBoardSurface(
+                    woodLight = HeritageBoardPalette.TeakLight,
+                    woodDark = HeritageBoardPalette.TeakDark,
+                    inlayColor = HeritageBoardPalette.BrassBright
+                ) {
+                    val minSide = minOf(size.width, size.height)
+                    val pad = minSide * 0.055f
+                    val span = minSide - pad * 2f
+
+                    fun nodePos(id: String): Offset? {
+                        val n = NavakankariBoard.nodesById[id] ?: return null
+                        return Offset(pad + n.normalizedX * span, pad + n.normalizedY * span)
+                    }
+
+                    drawLotusMandala(
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = span * 0.115f,
+                        petalColor = HeritageBoardPalette.BrassBright.copy(alpha = 0.24f),
+                        accentColor = HeritageBoardPalette.BrassBright.copy(alpha = 0.54f),
+                        petalCount = 8
+                    )
+
+                    val edgeStroke = maxOf(2.2.dp.toPx(), span * 0.0075f)
+                    NavakankariBoard.edges.forEach { (a, b) ->
+                        val s = nodePos(a) ?: return@forEach
+                        val e = nodePos(b) ?: return@forEach
+                        drawLine(Color.Black.copy(alpha = 0.42f), Offset(s.x, s.y + 1.6.dp.toPx()), Offset(e.x, e.y + 1.6.dp.toPx()), strokeWidth = edgeStroke * 1.5f, cap = StrokeCap.Round)
+                        drawLine(HeritageBoardPalette.BrassMid, s, e, strokeWidth = edgeStroke, cap = StrokeCap.Round)
+                        drawLine(HeritageBoardPalette.BrassBright.copy(alpha = 0.5f), Offset(s.x, s.y - 0.5.dp.toPx()), Offset(e.x, e.y - 0.5.dp.toPx()), strokeWidth = edgeStroke * 0.35f, cap = StrokeCap.Round)
+                    }
+
+                    val socketR = span * 0.022f
+                    NavakankariBoard.nodes.forEach { node ->
+                        val pos = nodePos(node.id) ?: return@forEach
+                        drawCircle(Color.Black.copy(alpha = 0.45f), radius = socketR * 1.2f, center = Offset(pos.x, pos.y + 0.8.dp.toPx()))
+                        drawCircle(Color(0xFF2B170A), radius = socketR * 1.1f, center = pos)
+                        drawCircle(HeritageBoardPalette.BrassBright.copy(alpha = 0.78f), radius = socketR, center = pos, style = Stroke(1.4.dp.toPx()))
+                        drawCircle(Color(0xFF4A2A14), radius = socketR * 0.42f, center = pos)
+                    }
+                }
+        )
+
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -88,7 +116,7 @@ fun NavakankariBoardCanvas(
                     if (!interactive) return@pointerInput
                     detectTapGestures { tap ->
                         val minSide = minOf(size.width, size.height).toFloat()
-                        val pad = minSide * 0.05f
+                        val pad = minSide * 0.055f
                         val span = minSide - pad * 2f
                         val hitRadius = maxOf(48.dp.toPx() * 0.55f, span * 0.07f)
                         var bestId: String? = null
@@ -103,128 +131,121 @@ fun NavakankariBoardCanvas(
                             }
                         }
                         if (bestId != null && bestDist <= hitRadius) {
-                            onNodeTapped(bestId)
+                            currentOnNodeTapped(bestId)
                         }
                     }
                 }
         ) {
             val minSide = minOf(size.width, size.height)
-            val pad = minSide * 0.05f
+            val pad = minSide * 0.055f
             val span = minSide - pad * 2f
+            val edgeStroke = maxOf(2.2.dp.toPx(), span * 0.0075f)
 
             fun nodePos(id: String): Offset? {
                 val n = NavakankariBoard.nodesById[id] ?: return null
                 return Offset(pad + n.normalizedX * span, pad + n.normalizedY * span)
             }
 
-            drawRect(
-                brush = Brush.verticalGradient(
-                    listOf(extended.boardWoodLight, extended.boardWoodDark, extended.boardWoodLight.copy(alpha = 0.94f))
-                )
-            )
-            val frameInset = minSide * 0.024f
-            drawRoundRect(
-                color = extended.boardInlayLine.copy(alpha = 0.45f),
-                topLeft = Offset(frameInset, frameInset),
-                size = Size(size.width - frameInset * 2f, size.height - frameInset * 2f),
-                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
-                style = Stroke(1.5.dp.toPx())
-            )
+            val progress = moveController.value
+            val stoneR = span * 0.042f
+            val motionScale = animPrefs.motionScale()
 
-            val edgeStroke = maxOf(2.dp.toPx(), span * 0.007f)
-            NavakankariBoard.edges.forEach { (a, b) ->
-                val s = nodePos(a) ?: return@forEach
-                val e = nodePos(b) ?: return@forEach
-                drawLine(
-                    color = extended.boardInlayLine.copy(alpha = 0.85f),
-                    start = s,
-                    end = e,
-                    strokeWidth = edgeStroke,
-                    cap = StrokeCap.Round
-                )
-            }
-
-            // Highlight newly formed mill lines in warm gold
+            // Animated mill formation golden highlight bar
             state.lastFormedMills.forEach { line ->
                 if (line.size == 3) {
                     val pA = nodePos(line[0])
                     val pC = nodePos(line[2])
                     if (pA != null && pC != null) {
-                        drawLine(
-                            color = Color(0xFFFFD56B).copy(alpha = 0.78f),
-                            start = pA,
-                            end = pC,
-                            strokeWidth = edgeStroke * 2.4f,
-                            cap = StrokeCap.Round
-                        )
+                        val pulseAlpha = if (animPrefs.enabled && progress < 1f) {
+                            0.55f + 0.4f * (1f - progress)
+                        } else 0.85f
+                        val widthMul = if (animPrefs.enabled && progress < 1f) {
+                            2.5f + 1.4f * (1f - progress) * motionScale
+                        } else 2.5f
+                        drawLine(Color(0xFFFFD56B).copy(alpha = pulseAlpha), pA, pC, strokeWidth = edgeStroke * widthMul, cap = StrokeCap.Round)
                     }
                 }
             }
 
-            // Last move trail
             state.lastMove?.let { last ->
                 val fromP = last.fromNodeId?.let(::nodePos)
                 val toP = nodePos(last.toNodeId)
                 if (fromP != null && toP != null) {
-                    drawLine(
-                        color = Color(0xFFF4C56A).copy(alpha = 0.55f),
-                        start = fromP,
-                        end = toP,
-                        strokeWidth = edgeStroke * 1.9f,
-                        cap = StrokeCap.Round
+                    drawLine(HeritageBoardPalette.BrassBright.copy(alpha = 0.45f), fromP, toP, strokeWidth = edgeStroke * 1.8f, cap = StrokeCap.Round)
+                }
+                if (last.actionType == NavakankariActionType.CAPTURE && toP != null && progress < 1f) {
+                    val capturedSeatColor = if (last.seatIndex == 0) p1Color else p0Color
+                    drawCaptureGhostAndImpact(
+                        center = toP,
+                        baseRadius = stoneR,
+                        progress = progress,
+                        pieceColor = capturedSeatColor,
+                        preferences = animPrefs
                     )
                 }
             }
 
-            val socketR = span * 0.02f
+            // Show crisp minimal capture rings & selected-only move dots
             val highlightR = span * 0.042f
-            NavakankariBoard.nodes.forEach { node ->
-                val pos = nodePos(node.id) ?: return@forEach
-                drawCircle(Color(0xFF19100B), radius = socketR * 1.1f, center = pos)
-                drawCircle(extended.boardInlayLine, radius = socketR, center = pos, style = Stroke(1.5.dp.toPx()))
-
-                if (node.id in captureNodes) {
-                    drawCircle(Color(0xFFEF5350).copy(alpha = 0.28f), radius = highlightR * pulse, center = pos)
-                    drawCircle(Color(0xFFEF5350), radius = highlightR, center = pos, style = Stroke(2.6.dp.toPx()))
-                } else if (node.id in legalNodes) {
-                    drawCircle(extended.success.copy(alpha = 0.24f), radius = highlightR, center = pos)
-                    drawCircle(extended.success, radius = highlightR * 0.9f, center = pos, style = Stroke(2.2.dp.toPx()))
+            captureNodes.forEach { id ->
+                nodePos(id)?.let {
+                    drawSelectionRing(it, highlightR * 0.94f, Color(0xFFFF5A52))
+                    drawCircle(Color(0xFFFF5A52), radius = highlightR * 0.22f, center = it)
                 }
             }
+            if (selectedNodeId != null) {
+                legalNodes.forEach { id -> if (id !in captureNodes) nodePos(id)?.let { drawLegalHalo(it, highlightR, extended.success, 0.95f) } }
+            }
 
-            val stoneR = span * 0.039f
-            val progress = moveAnim.value
+            val lastMotionType = when (state.lastMove?.actionType) {
+                NavakankariActionType.FLY -> PieceMotionType.FLYING
+                NavakankariActionType.PLACE -> PieceMotionType.DROP_IN
+                else -> PieceMotionType.SLIDE
+            }
+
             state.boardOccupancy.forEach { (nodeId, seat) ->
                 val targetPos = nodePos(nodeId) ?: return@forEach
-                val animCenter = if (state.lastMove?.toNodeId == nodeId && state.lastMove.fromNodeId != null && progress < 1f) {
-                    val startPos = nodePos(state.lastMove.fromNodeId)
+                val isAnimTarget = state.lastMove?.toNodeId == nodeId &&
+                    state.lastMove.actionType != NavakankariActionType.CAPTURE &&
+                    progress < 1f
+                val animFromId = if (isAnimTarget) state.lastMove.fromNodeId else null
+                val animCenter = if (animFromId != null) {
+                    val startPos = nodePos(animFromId)
                     if (startPos != null) {
-                        Offset(
-                            startPos.x + (targetPos.x - startPos.x) * progress,
-                            startPos.y + (targetPos.y - startPos.y) * progress
+                        PieceMovementAnimator.positionAt(
+                            from = startPos,
+                            to = targetPos,
+                            progress = progress,
+                            motionType = lastMotionType,
+                            motionScale = motionScale
                         )
                     } else targetPos
                 } else targetPos
 
-                if (selectedNodeId == nodeId) {
-                    drawCircle(Color(0xFFF4C56A).copy(alpha = 0.34f), radius = stoneR * 1.45f * pulse, center = animCenter)
-                    drawCircle(Color(0xFFF4C56A), radius = stoneR * 1.28f, center = animCenter, style = Stroke(2.4.dp.toPx()))
+                val airLift = if (isAnimTarget) {
+                    PieceMovementAnimator.airLiftAt(progress, lastMotionType, span, motionScale)
+                } else 0f
+
+                if (isAnimTarget && animPrefs.enabled) {
+                    drawLandingRipple(targetPos, stoneR, progress)
                 }
 
-                val fill = if (seat == 0) p0Color else p1Color
-                val dark = if (seat == 0) p0Dark else p1Dark
-                drawCircle(Color.Black.copy(alpha = 0.36f), radius = stoneR * 1.05f, center = animCenter.copy(y = animCenter.y + stoneR * 0.14f))
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.85f), fill, dark),
-                        center = Offset(animCenter.x - stoneR * 0.22f, animCenter.y - stoneR * 0.22f),
-                        radius = stoneR * 1.25f
-                    ),
-                    radius = stoneR,
-                    center = animCenter
+                val isSelected = selectedNodeId == nodeId
+                val animScale = if (isAnimTarget) {
+                    PieceMovementAnimator.scaleAt(progress, lastMotionType, motionScale)
+                } else if (isSelected) 1.07f else 1f
+                if (isSelected) {
+                    drawSelectionRing(animCenter, stoneR * 1.24f, HeritageBoardPalette.BrassBright)
+                }
+                drawSculptedToken(
+                    center = animCenter,
+                    radius = stoneR * animScale,
+                    primaryColor = if (seat == 0) p0Color else p1Color,
+                    darkColor = if (seat == 0) p0Dark else p1Dark,
+                    rimColor = Color(0xFFF6E7C1),
+                    isSelected = isSelected,
+                    airLift = airLift
                 )
-                drawCircle(Color(0xFFF6F0E4).copy(alpha = 0.78f), radius = stoneR, center = animCenter, style = Stroke(1.6.dp.toPx()))
-                drawCircle(dark.copy(alpha = 0.55f), radius = stoneR * 0.44f, center = animCenter, style = Stroke(1.2.dp.toPx()))
             }
         }
     }

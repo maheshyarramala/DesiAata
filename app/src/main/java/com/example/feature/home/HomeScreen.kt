@@ -184,71 +184,13 @@ fun HomeScreen(
             )
         }
 
-        // Quick navigation strip for Progression, Analytics & Competitive Modes
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HomeQuickTile(
-                        label = "Stats",
-                        icon = Icons.Rounded.Analytics,
-                        onClick = onNavigateToStatistics,
-                        testTag = "home_open_statistics",
-                        modifier = Modifier.weight(1f)
-                    )
-                    HomeQuickTile(
-                        label = "Milestones",
-                        icon = Icons.Rounded.EmojiEvents,
-                        onClick = onNavigateToAchievements,
-                        testTag = "home_open_achievements",
-                        modifier = Modifier.weight(1f)
-                    )
-                    HomeQuickTile(
-                        label = "History",
-                        icon = Icons.Rounded.History,
-                        onClick = onNavigateToMatchHistory,
-                        testTag = "home_open_history",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HomeQuickTile(
-                        label = "Tournaments",
-                        icon = Icons.Rounded.MilitaryTech,
-                        onClick = onNavigateToTournaments,
-                        testTag = "home_open_tournaments",
-                        modifier = Modifier.weight(1f)
-                    )
-                    HomeQuickTile(
-                        label = "Quick Match",
-                        icon = Icons.Rounded.Bolt,
-                        onClick = onNavigateToQuickMatch,
-                        testTag = "home_open_quick_match",
-                        modifier = Modifier.weight(1f)
-                    )
-                    HomeQuickTile(
-                        label = "Series",
-                        icon = Icons.Rounded.Repeat,
-                        onClick = onNavigateToSeries,
-                        testTag = "home_open_series",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
         val hasActiveMatch = uiState.activePuliMekaMatch != null || uiState.activeTraditionalMatch != null
         item {
             if (hasActiveMatch) {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     SectionHeader(
                         title = "Continue Playing",
-                        subtitle = "Resume your latest active offline match"
+                        subtitle = "Pick up right where you left off"
                     )
                     ContinuePlayingSection(
                         activePuliMekaMatch = uiState.activePuliMekaMatch,
@@ -267,8 +209,8 @@ fun HomeScreen(
                     Button(
                         onClick = { onOpenGameDetail(GameId.PULI_MEKA) },
                         modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
+                            .weight(1.25f)
+                            .height(50.dp)
                             .testTag("home_quick_play_button")
                     ) {
                         Icon(
@@ -277,13 +219,13 @@ fun HomeScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = "Quick Play", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(text = "Play Puli Meka", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     OutlinedCard(
                         onClick = onNavigateToGames,
                         modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
+                            .weight(0.95f)
+                            .height(50.dp)
                             .testTag("home_browse_games_button"),
                         shape = MaterialTheme.shapes.medium
                     ) {
@@ -292,27 +234,12 @@ fun HomeScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Browse 8 Games",
+                                text = "All 8 Games",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
-                }
-            }
-        }
-
-        uiState.featuredGame?.let { featured ->
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    SectionHeader(
-                        title = "Featured: Puli Meka",
-                        subtitle = "Local 2-player & 4-level Offline AI"
-                    )
-                    FeaturedPuliMekaCard(
-                        game = featured,
-                        onClick = { onOpenGameDetail(featured.id) }
-                    )
                 }
             }
         }
@@ -351,77 +278,98 @@ fun HomeScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 SectionHeader(
-                    title = "Achievements Progress",
-                    subtitle = "Milestones for ${uiState.playerProfile?.nickname ?: "Active Player"}",
-                    trailingAction = {
-                        TextButton(onClick = onNavigateToAchievements) {
-                            Text("View All")
-                        }
-                    }
-                )
-                AchievementsSummaryCard(
-                    unlockedCount = uiState.unlockedAchievementCount,
-                    totalCount = uiState.totalAchievementCount,
-                    nextAchievement = uiState.nextAchievement,
-                    onClick = onNavigateToAchievements
-                )
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                SectionHeader(
-                    title = "Player Statistics",
-                    subtitle = "Charts, AI win rates & streaks",
-                    trailingAction = {
-                        TextButton(onClick = onNavigateToLeaderboard) {
-                            Text(text = "Rankings")
-                        }
-                    }
-                )
-                PlayerStatsSummaryCard(
-                    stats = uiState.statistics,
-                    favoriteGameName = uiState.statistics.mostPlayedGameId?.let {
-                        gameLookup[it]?.displayName ?: it.name
-                    },
-                    onOpenStatistics = onNavigateToStatistics
-                )
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                SectionHeader(
-                    title = "Recently Played",
-                    subtitle = "Offline match history",
-                    trailingAction = {
-                        if (uiState.recentMatches.isNotEmpty()) {
-                            TextButton(onClick = onNavigateToMatchHistory) {
-                                Text("All History")
-                            }
-                        }
-                    }
-                )
-                RecentlyPlayedSection(
-                    recentMatches = uiState.recentMatches,
-                    gameLookup = gameLookup,
-                    onExploreCatalog = onNavigateToGames,
-                    onOpenMatchDetail = onOpenMatchDetail
-                )
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                SectionHeader(
-                    title = "Daily Challenge Preview",
-                    subtitle = "Tactical scenarios across traditional boards"
+                    title = "Daily Challenge",
+                    subtitle = "Quick tactical board puzzle"
                 )
                 DailyChallengePreviewCard(
                     title = uiState.dailyChallengeTitle,
                     subtitle = uiState.dailyChallengeSubtitle,
                     onExploreChallenges = onNavigateToChallenges
                 )
+            }
+        }
+
+        // Secondary modes & progress tucked cleanly below the games
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(
+                    title = "Modes & Progress",
+                    subtitle = "Competitions, stats & saved matches"
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HomeQuickTile(
+                        label = "Tournaments",
+                        icon = Icons.Rounded.MilitaryTech,
+                        onClick = onNavigateToTournaments,
+                        testTag = "home_open_tournaments",
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeQuickTile(
+                        label = "Quick Match",
+                        icon = Icons.Rounded.Bolt,
+                        onClick = onNavigateToQuickMatch,
+                        testTag = "home_open_quick_match",
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeQuickTile(
+                        label = "Series",
+                        icon = Icons.Rounded.Repeat,
+                        onClick = onNavigateToSeries,
+                        testTag = "home_open_series",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HomeQuickTile(
+                        label = "Stats",
+                        icon = Icons.Rounded.Analytics,
+                        onClick = onNavigateToStatistics,
+                        testTag = "home_open_statistics",
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeQuickTile(
+                        label = "Milestones",
+                        icon = Icons.Rounded.EmojiEvents,
+                        onClick = onNavigateToAchievements,
+                        testTag = "home_open_achievements",
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeQuickTile(
+                        label = "History",
+                        icon = Icons.Rounded.History,
+                        onClick = onNavigateToMatchHistory,
+                        testTag = "home_open_history",
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        if (uiState.recentMatches.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    SectionHeader(
+                        title = "Recently Played",
+                        subtitle = "Offline match history",
+                        trailingAction = {
+                            TextButton(onClick = onNavigateToMatchHistory) {
+                                Text("All History")
+                            }
+                        }
+                    )
+                    RecentlyPlayedSection(
+                        recentMatches = uiState.recentMatches,
+                        gameLookup = gameLookup,
+                        onExploreCatalog = onNavigateToGames,
+                        onOpenMatchDetail = onOpenMatchDetail
+                    )
+                }
             }
         }
 
@@ -517,7 +465,7 @@ private fun HeroWelcomeBanner(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(216.dp)
+                .height(178.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_hero_banner),
@@ -550,31 +498,16 @@ private fun HeroWelcomeBanner(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OfflineReadyBadge()
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        IconButton(
-                            onClick = onAvatarClick,
-                            modifier = Modifier.testTag("home_settings_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = "Profile and Settings",
-                                tint = Color(0xFFF6F0E4)
-                            )
-                        }
-                        PlayerAvatarBadge(
-                            avatar = avatar,
-                            accentColorToken = colorToken,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(MaterialTheme.shapes.extraLarge)
-                                .clickable(onClick = onAvatarClick)
-                                .testTag("home_profile_avatar_button"),
-                            isSelected = true
-                        )
-                    }
+                    PlayerAvatarBadge(
+                        avatar = avatar,
+                        accentColorToken = colorToken,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(MaterialTheme.shapes.extraLarge)
+                            .clickable(onClick = onAvatarClick)
+                            .testTag("home_profile_avatar_button"),
+                        isSelected = true
+                    )
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
