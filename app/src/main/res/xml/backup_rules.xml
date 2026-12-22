@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- Exclude volatile export caches and temporary backup archives from Auto Backup -->
-    <exclude domain="file" path="backups/" />
-    <exclude domain="external" path="." />
+    <!-- When any <include> is present, Android automatically excludes all other paths (including backups/ and external storage). -->
     <!-- Core Room DB stays eligible for local device backup/migration -->
     <include domain="database" path="desiaata_local.db" />
 </full-backup-content>

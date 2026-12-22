@@ -1,14 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Exclude temporary export files and local .desiaata archives from cloud auto-backup -->
-        <exclude domain="file" path="backups/" />
-        <exclude domain="external" path="." />
+        <!-- When any <include> is present, Android automatically excludes all other paths (including backups/ and external storage). -->
         <!-- Keep user-authored local database records backed up cleanly -->
         <include domain="database" path="desiaata_local.db" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="file" path="backups/" />
+        <!-- Keep user-authored local database records eligible for device-to-device transfer -->
         <include domain="database" path="desiaata_local.db" />
     </device-transfer>
 </data-extraction-rules>
