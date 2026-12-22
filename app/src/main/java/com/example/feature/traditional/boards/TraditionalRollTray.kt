@@ -140,6 +140,21 @@ fun TraditionalRollTray(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            spec.bonusLabel?.let { bonus ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = extended.goldAccent.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, extended.goldAccent.copy(alpha = 0.55f))
+                                ) {
+                                    Text(
+                                        text = bonus,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = extended.goldAccent,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
 
                         RollMechanism.SIX_SIDED_DIE -> {
@@ -165,6 +180,21 @@ fun TraditionalRollTray(
                                 color = if (dieVal != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
+                            spec.bonusLabel?.let { bonus ->
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = extended.goldAccent.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, extended.goldAccent.copy(alpha = 0.55f))
+                                ) {
+                                    Text(
+                                        text = bonus,
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = extended.goldAccent,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
 
                         RollMechanism.TWO_STICK_DICE -> {

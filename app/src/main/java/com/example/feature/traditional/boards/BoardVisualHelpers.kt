@@ -9,24 +9,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 // Warm rich teak & honey-walnut heritage tones (pop dramatically against the navy Jaali backdrop)
@@ -104,7 +109,7 @@ internal fun Tabletop3DBoardFrame(
                     )
                 }
             }
-            .padding(start = 7.dp, end = 7.dp, top = 5.dp, bottom = 14.dp)
+            .padding(start = 6.dp, end = 6.dp, top = 5.dp, bottom = 10.dp)
     ) {
         // Inner sunken playing surface bevel
         Box(
@@ -431,3 +436,182 @@ internal fun DrawScope.drawSafeCrossEmblem(
     val ctr = Offset(topLeft.x + cellSize / 2f, topLeft.y + cellSize / 2f)
     drawCircle(color = color.copy(alpha = 0.85f), radius = maxOf(2.dp.toPx(), cellSize * 0.08f), center = ctr)
 }
+
+/**
+ * Pre-measured compact labels ("×2".."×6") cached once per composition for zero-allocation stack badges.
+ */
+@Composable
+internal fun rememberCountBadgeLayouts(): Map<Int, TextLayoutResult> {
+    val measurer = rememberTextMeasurer()
+    return remember(measurer) {
+        val style = TextStyle(
+            color = Color(0xFFFFF5DC),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+        (2..6).associateWith { count ->
+            measurer.measure("×$count", style)
+        }
+    }
+}
+
+/**
+ * Crisp dark-navy brass-rimmed count badge drawn neatly at a stacked token's corner.
+ */
+internal fun DrawScope.drawCountBadge(
+    center: Offset,
+    radius: Float,
+    count: Int,
+    layouts: Map<Int, TextLayoutResult>,
+    accentColor: Color = HeritageBoardPalette.BrassBright
+) {
+    if (count < 2) return
+    val layout = layouts[count.coerceAtMost(6)] ?: return
+    val textW = layout.size.width.toFloat()
+    val textH = layout.size.height.toFloat()
+    val badgeR = maxOf(radius, maxOf(textW, textH) * 0.64f)
+
+    drawCircle(
+        color = Color.Black.copy(alpha = 0.45f),
+        radius = badgeR * 1.12f,
+        center = Offset(center.x, center.y + 1.dp.toPx())
+    )
+    drawCircle(
+        color = Color(0xFF141D2E),
+        radius = badgeR,
+        center = center
+    )
+    drawCircle(
+        color = accentColor.copy(alpha = 0.92f),
+        radius = badgeR,
+        center = center,
+        style = Stroke(width = maxOf(1.1.dp.toPx(), badgeR * 0.14f))
+    )
+    drawText(
+        textLayoutResult = layout,
+        topLeft = Offset(center.x - textW / 2f, center.y - textH / 2f)
+    )
+}
+
+/**
+ * Smooth quadratic Bezier dashed arc preview for tiger jumps, Alquerque captures, and Navakankari flying moves.
+ */
+internal fun DrawScope.drawDashedArcPreview(
+    from: Offset,
+    to: Offset,
+    liftPx: Float,
+    color: Color,
+    strokeWidth: Float = 2.2.dp.toPx(),
+    segments: Int = 10
+) {
+    val dx = to.x - from.x
+    val dy = to.y - from.y
+    val dist = hypot(dx, dy)
+    if (dist < 4f) return
+    val midX = (from.x + to.x) * 0.5f
+    val midY = (from.y + to.y) * 0.5f - liftPx
+    val ctrl = Offset(midX, midY)
+
+    // Subtle soft shadow under the arc
+    for (i in 0 until segments step 2) {
+        val t0 = i.toFloat() / segments.toFloat()
+        val t1 = ((i + 1).coerceAtMost(segments)).toFloat() / segments.toFloat()
+        val p0 = quadPoint(from, ctrl, to, t0)
+        val p1 = quadPoint(from, ctrl, to, t1)
+        drawLine(
+            color = color.copy(alpha = 0.85f),
+            start = p0,
+            end = p1,
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+    // Small arrowhead near destination pointing into the landing ring
+    val nearEnd = quadPoint(from, ctrl, to, 0.86f)
+    val ax = to.x - nearEnd.x
+    val ay = to.y - nearEnd.y
+    val alen = hypot(ax, ay).coerceAtLeast(0.001f)
+    val ux = ax / alen
+    val uy = ay / alen
+    val px = -uy
+    val py = ux
+    val tip = Offset(to.x - ux * (strokeWidth * 2.1f), to.y - uy * (strokeWidth * 2.1f))
+    val wingLen = strokeWidth * 2.8f
+    val wingSpread = strokeWidth * 1.9f
+    drawLine(
+        color = color.copy(alpha = 0.92f),
+        start = tip,
+        end = Offset(tip.x - ux * wingLen + px * wingSpread, tip.y - uy * wingLen + py * wingSpread),
+        strokeWidth = strokeWidth,
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        color = color.copy(alpha = 0.92f),
+        start = tip,
+        end = Offset(tip.x - ux * wingLen - px * wingSpread, tip.y - uy * wingLen - py * wingSpread),
+        strokeWidth = strokeWidth,
+        cap = StrokeCap.Round
+    )
+}
+
+private fun quadPoint(p0: Offset, p1: Offset, p2: Offset, t: Float): Offset {
+    val u = 1f - t
+    return Offset(
+        x = u * u * p0.x + 2f * u * t * p1.x + t * t * p2.x,
+        y = u * u * p0.y + 2f * u * t * p1.y + t * t * p2.y
+    )
+}
+
+/**
+ * Faint understated directional chevron showing spiral travel direction on race boards.
+ */
+internal fun DrawScope.drawDirectionalChevron(
+    center: Offset,
+    dirX: Float,
+    dirY: Float,
+    sizePx: Float,
+    color: Color,
+    strokeWidth: Float = 1.6.dp.toPx()
+) {
+    val len = hypot(dirX, dirY).coerceAtLeast(0.001f)
+    val ux = dirX / len
+    val uy = dirY / len
+    val px = -uy
+    val py = ux
+    val tip = Offset(center.x + ux * sizePx * 0.45f, center.y + uy * sizePx * 0.45f)
+    val left = Offset(center.x - ux * sizePx * 0.45f + px * sizePx * 0.55f, center.y - uy * sizePx * 0.45f + py * sizePx * 0.55f)
+    val right = Offset(center.x - ux * sizePx * 0.45f - px * sizePx * 0.55f, center.y - uy * sizePx * 0.45f - py * sizePx * 0.55f)
+    drawLine(color = color, start = left, end = tip, strokeWidth = strokeWidth, cap = StrokeCap.Round)
+    drawLine(color = color, start = right, end = tip, strokeWidth = strokeWidth, cap = StrokeCap.Round)
+}
+
+/**
+ * Restrained fading antique-gold hop trail behind the squares traversed by the most recent move.
+ */
+internal fun DrawScope.drawHopTrail(
+    waypoints: List<Offset>,
+    progress: Float,
+    strokeWidth: Float,
+    color: Color = HeritageBoardPalette.BrassBright
+) {
+    if (waypoints.size < 2) return
+    val baseFade = if (progress < 1f) 0.58f else 0.24f
+    val segCount = waypoints.size - 1
+    for (i in 0 until segCount) {
+        val ageRatio = (i + 1).toFloat() / segCount.toFloat()
+        val segAlpha = baseFade * (0.35f + 0.65f * ageRatio)
+        drawLine(
+            color = color.copy(alpha = segAlpha),
+            start = waypoints[i],
+            end = waypoints[i + 1],
+            strokeWidth = strokeWidth * (0.75f + 0.35f * ageRatio),
+            cap = StrokeCap.Round
+        )
+        drawCircle(
+            color = color.copy(alpha = segAlpha * 0.85f),
+            radius = strokeWidth * 0.72f,
+            center = waypoints[i]
+        )
+    }
+}
+

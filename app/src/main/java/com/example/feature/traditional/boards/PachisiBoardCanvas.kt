@@ -37,6 +37,7 @@ fun PachisiBoardCanvas(
 ) {
     val extended = DesiAataThemeTokens.colors
     val animPrefs = LocalAnimationPreferences.current
+    val badgeLayouts = rememberCountBadgeLayouts()
     val currentState by rememberUpdatedState(state)
     val currentLegal by rememberUpdatedState(legalTokenIndices)
     val currentOnTokenTapped by rememberUpdatedState(onTokenTapped)
@@ -177,7 +178,23 @@ fun PachisiBoardCanvas(
             fun cellCenterOffset(cell: PachisiCell): Offset =
                 Offset(pad + (cell.col + 0.5f) * cellSize, pad + (cell.row + 0.5f) * cellSize)
 
-            if (isTokenMove && lastMove.capturedTokens.isNotEmpty() && progress < 1f) {
+            // Fading hop trail along squares traversed on the most recent move
+            if (isTokenMove && lastMove != null) {
+                val fromS = (lastMove.fromStep ?: 0).coerceAtLeast(0)
+                val toS = (lastMove.toStep ?: 0).coerceAtLeast(fromS)
+                if (toS > fromS) {
+                    val trailPts = (fromS..toS).map { s ->
+                        cellCenterOffset(PachisiBoard.getCellAtStep(lastMove.seatIndex, totalPlayers, s))
+                    }
+                    drawHopTrail(
+                        waypoints = trailPts,
+                        progress = progress,
+                        strokeWidth = maxOf(1.8.dp.toPx(), cellSize * 0.11f)
+                    )
+                }
+            }
+
+            if (isTokenMove && lastMove != null && lastMove.capturedTokens.isNotEmpty() && progress < 1f) {
                 val capStep = lastMove.toStep ?: 0
                 val capCell = PachisiBoard.getCellAtStep(lastMove.seatIndex, totalPlayers, capStep)
                 val capturedSeat = lastMove.capturedTokens.first().first
@@ -205,81 +222,104 @@ fun PachisiBoardCanvas(
             }
 
             val byCell = mutableMapOf<PachisiCell, MutableList<Pair<Int, Int>>>()
+            var movingEntry: Triple<Int, Int, PachisiCell>? = null
             state.players.forEach { p ->
                 state.tokenSteps[p.seatIndex].orEmpty().forEachIndexed { idx, step ->
                     if (step >= 0) {
                         val cell = PachisiBoard.getCellAtStep(p.seatIndex, totalPlayers, step)
-                        byCell.getOrPut(cell) { mutableListOf() }.add(p.seatIndex to idx)
+                        val isMoving = isTokenMove &&
+                            lastMove != null &&
+                            lastMove.seatIndex == p.seatIndex &&
+                            lastMove.tokenIndex == idx &&
+                            progress < 1f
+                        if (isMoving) {
+                            movingEntry = Triple(p.seatIndex, idx, cell)
+                        } else {
+                            byCell.getOrPut(cell) { mutableListOf() }.add(p.seatIndex to idx)
+                        }
                     }
                 }
             }
             val boardCenter = Offset(size.width / 2f, size.height / 2f)
             byCell.forEach { (cell, list) ->
                 val cellCenter = cellCenterOffset(cell)
-                val r = if (list.size <= 1) cellSize * 0.36f else cellSize * 0.24f
-                list.forEachIndexed { index, (seat, tokenIdx) ->
-                    val offset = if (list.size == 1) Offset.Zero else {
-                        val ox = if (index % 2 == 0) -r * 0.85f else r * 0.85f
-                        val oy = if ((index / 2) % 2 == 0) -r * 0.8f else r * 0.8f
+                val seatGroups = list.groupBy { it.first }.entries.toList()
+                val r = if (seatGroups.size <= 1) cellSize * 0.36f else cellSize * 0.24f
+                seatGroups.forEachIndexed { groupIdx, (seat, seatTokens) ->
+                    val offset = if (seatGroups.size == 1) Offset.Zero else {
+                        val ox = if (groupIdx % 2 == 0) -r * 0.88f else r * 0.88f
+                        val oy = if ((groupIdx / 2) % 2 == 0) -r * 0.72f else r * 0.72f
                         Offset(ox, oy)
                     }
-                    val targetCenter = cellCenter + offset
-                    val isMoving = isTokenMove &&
-                        lastMove.seatIndex == seat &&
-                        lastMove.tokenIndex == tokenIdx &&
-                        progress < 1f
-
-                    var airLift = 0f
-                    val drawCenter = if (isMoving) {
-                        val fromS = lastMove.fromStep ?: -1
-                        val toS = lastMove.toStep ?: 0
-                        val waypoints = if (fromS < 0) {
-                            listOf(boardCenter, targetCenter)
-                        } else {
-                            buildList {
-                                for (s in fromS..toS) {
-                                    add(cellCenterOffset(PachisiBoard.getCellAtStep(seat, totalPlayers, s)))
-                                }
-                            }.let { pts ->
-                                if (pts.size >= 2) pts.dropLast(1) + targetCenter else listOf(targetCenter)
-                            }
-                        }
-                        val (pos, lift) = PieceMovementAnimator.positionAlongPath(
-                            waypoints = waypoints,
-                            progress = progress,
-                            motionScale = motionScale,
-                            hopHeightPerStep = cellSize * 0.30f
-                        )
-                        airLift = lift
-                        pos
-                    } else targetCenter
-
-                    if (isMoving) {
-                        val toStep = lastMove.toStep ?: 0
-                        val isHome = toStep >= PachisiBoard.FINISH_STEP
-                        val isSafe = cell in PachisiBoard.castleSafeCells
-                        if (isHome || isSafe) {
-                            drawMilestonePulse(targetCenter, r, progress, HeritageBoardPalette.BrassBright, isHome, animPrefs)
-                        } else if (animPrefs.enabled) {
-                            drawLandingRipple(targetCenter, r, progress)
-                        }
-                    }
-
+                    val center = cellCenter + offset
                     val player = state.players.firstOrNull { it.seatIndex == seat }
-                    val isMovable = seat == activeSeat && tokenIdx in legalTokenIndices
+                    val isMovable = seat == activeSeat && seatTokens.any { it.second in legalTokenIndices }
                     if (isMovable) {
-                        drawSelectionRing(drawCenter, r * 1.36f, HeritageBoardPalette.BrassBright)
+                        drawSelectionRing(center, r * 1.32f, HeritageBoardPalette.BrassBright)
                     }
                     drawSculptedToken(
-                        center = drawCenter,
+                        center = center,
                         radius = r,
                         primaryColor = Color(player?.colorToken?.primaryHex ?: 0xFFD6A84B),
                         darkColor = Color(player?.colorToken?.darkHex ?: 0xFF7D5A14),
                         rimColor = Color(0xFFF6E7C1),
                         isSelected = isMovable,
-                        airLift = airLift
+                        airLift = 0f
                     )
+                    if (seatTokens.size >= 2) {
+                        drawCountBadge(
+                            center = Offset(center.x + r * 0.72f, center.y - r * 0.72f),
+                            radius = maxOf(7.5.dp.toPx(), r * 0.48f),
+                            count = seatTokens.size,
+                            layouts = badgeLayouts
+                        )
+                    }
                 }
+            }
+
+            movingEntry?.let { (seat, tokenIdx, destCell) ->
+                val targetCenter = cellCenterOffset(destCell)
+                val r = cellSize * 0.36f
+                val fromS = lastMove?.fromStep ?: -1
+                val toS = lastMove?.toStep ?: 0
+                val waypoints = if (fromS < 0) {
+                    listOf(boardCenter, targetCenter)
+                } else {
+                    buildList {
+                        for (s in fromS..toS) {
+                            add(cellCenterOffset(PachisiBoard.getCellAtStep(seat, totalPlayers, s)))
+                        }
+                    }.let { pts ->
+                        if (pts.size >= 2) pts.dropLast(1) + targetCenter else listOf(targetCenter)
+                    }
+                }
+                val (pos, lift) = PieceMovementAnimator.positionAlongPath(
+                    waypoints = waypoints,
+                    progress = progress,
+                    motionScale = motionScale,
+                    hopHeightPerStep = cellSize * 0.30f
+                )
+                val isHome = toS >= PachisiBoard.FINISH_STEP
+                val isSafe = destCell in PachisiBoard.castleSafeCells
+                if (isHome || isSafe) {
+                    drawMilestonePulse(targetCenter, r, progress, HeritageBoardPalette.BrassBright, isHome, animPrefs)
+                } else if (animPrefs.enabled) {
+                    drawLandingRipple(targetCenter, r, progress)
+                }
+                val player = state.players.firstOrNull { it.seatIndex == seat }
+                val isMovable = seat == activeSeat && tokenIdx in legalTokenIndices
+                if (isMovable) {
+                    drawSelectionRing(pos, r * 1.32f, HeritageBoardPalette.BrassBright)
+                }
+                drawSculptedToken(
+                    center = pos,
+                    radius = r,
+                    primaryColor = Color(player?.colorToken?.primaryHex ?: 0xFFD6A84B),
+                    darkColor = Color(player?.colorToken?.darkHex ?: 0xFF7D5A14),
+                    rimColor = Color(0xFFF6E7C1),
+                    isSelected = isMovable,
+                    airLift = lift
+                )
             }
         }
     }

@@ -238,7 +238,7 @@ fun TraditionalPlayScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .indianJaaliPattern(tint = extended.subtlePatternTint)
-                .padding(horizontal = spacing.md, vertical = spacing.sm)
+                .padding(horizontal = 10.dp, vertical = spacing.xs)
         ) {
             val isLandscapeSplit = maxWidth >= 680.dp && maxWidth > maxHeight
 
@@ -303,11 +303,11 @@ fun TraditionalPlayScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     TurnHudCard(snapshot = snap)
-                    // Reserved fixed-height slot keeps board locked in place without covering top squares
+                    // Reserved compact slot keeps board locked in place without covering top squares
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(28.dp),
+                            .height(22.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         TraditionalAiThinkingBanner(

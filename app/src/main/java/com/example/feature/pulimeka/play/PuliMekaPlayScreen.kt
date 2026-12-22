@@ -220,7 +220,7 @@ fun PuliMekaPlayScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .indianJaaliPattern(tint = extended.subtlePatternTint)
-                .padding(horizontal = spacing.md, vertical = spacing.sm)
+                .padding(horizontal = 10.dp, vertical = spacing.xs)
         ) {
             val isLandscapeSplit = maxWidth >= 680.dp && maxWidth > maxHeight
 
@@ -285,11 +285,11 @@ fun PuliMekaPlayScreen(
                         isAiTurn = uiState.isAiTurn
                     )
 
-                    // Reserved fixed-height slot keeps board locked in place without covering top nodes
+                    // Reserved compact slot keeps board locked in place without covering top nodes
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(28.dp),
+                            .height(22.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         AiThinkingBanner(
@@ -490,23 +490,31 @@ private fun MatchHudHeader(
                     contentColor = Color(0xFFF3CC76),
                     modifier = Modifier.testTag("play_phase_pill")
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier = Modifier.testTag("hud_move_count")
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFF192233),
+                    modifier = Modifier
+                        .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(10.dp))
+                        .testTag("hud_move_count")
                 ) {
-                    AnimatedCounterText(
-                        valueText = state.moveCount.toString(),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = "Moves",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        AnimatedCounterText(
+                            valueText = state.moveCount.toString(),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "Moves",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 

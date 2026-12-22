@@ -148,7 +148,14 @@ fun AlquerqueBoardCanvas(
                 val fromP = last.fromNodeId?.let(::nodePos)
                 val toP = nodePos(last.toNodeId)
                 if (fromP != null && toP != null) {
-                    drawLine(HeritageBoardPalette.BrassBright.copy(alpha = 0.45f), fromP, toP, strokeWidth = edgeStroke * 1.8f, cap = StrokeCap.Round)
+                    drawLine(
+                        HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.56f else 0.28f),
+                        fromP,
+                        toP,
+                        strokeWidth = edgeStroke * 1.9f,
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.45f else 0.24f), radius = span * 0.016f, center = fromP)
                 }
                 last.capturedNodeId?.let(::nodePos)?.let { capP ->
                     if (progress < 1f) {
@@ -167,10 +174,20 @@ fun AlquerqueBoardCanvas(
             }
 
             val highlightR = span * 0.044f
+            val selectedPos = selectedNodeId?.let(::nodePos)
             captureNodes.forEach { id ->
-                nodePos(id)?.let {
-                    drawSelectionRing(it, highlightR * 0.94f, Color(0xFFFF5A52))
-                    drawCircle(Color(0xFFFF5A52), radius = highlightR * 0.22f, center = it)
+                nodePos(id)?.let { destPos ->
+                    if (selectedPos != null) {
+                        drawDashedArcPreview(
+                            from = selectedPos,
+                            to = destPos,
+                            liftPx = span * 0.085f,
+                            color = Color(0xFFFF5A52),
+                            strokeWidth = 2.2.dp.toPx()
+                        )
+                    }
+                    drawSelectionRing(destPos, highlightR * 0.96f, Color(0xFFFF5A52))
+                    drawCircle(Color(0xFFFF5A52), radius = highlightR * 0.24f, center = destPos)
                 }
             }
             if (selectedNodeId != null) {
@@ -201,7 +218,7 @@ fun AlquerqueBoardCanvas(
                 } else 0f
 
                 if (isAnimTarget) {
-                    if (state.lastMove?.capturedNodeId != null) {
+                    if (state.lastMove.capturedNodeId != null) {
                         drawMilestonePulse(targetPos, stoneR, progress, Color(0xFFFF5A52), false, animPrefs)
                     } else if (animPrefs.enabled) {
                         drawLandingRipple(targetPos, stoneR, progress)

@@ -150,7 +150,7 @@ fun NavakankariBoardCanvas(
             val stoneR = span * 0.042f
             val motionScale = animPrefs.motionScale()
 
-            // Animated mill formation golden highlight bar
+            // Animated mill formation golden highlight bar with soft outer glow
             state.lastFormedMills.forEach { line ->
                 if (line.size == 3) {
                     val pA = nodePos(line[0])
@@ -162,6 +162,7 @@ fun NavakankariBoardCanvas(
                         val widthMul = if (animPrefs.enabled && progress < 1f) {
                             2.5f + 1.4f * (1f - progress) * motionScale
                         } else 2.5f
+                        drawLine(Color(0xFFFFD56B).copy(alpha = pulseAlpha * 0.28f), pA, pC, strokeWidth = edgeStroke * (widthMul + 2.4f), cap = StrokeCap.Round)
                         drawLine(Color(0xFFFFD56B).copy(alpha = pulseAlpha), pA, pC, strokeWidth = edgeStroke * widthMul, cap = StrokeCap.Round)
                     }
                 }
@@ -171,7 +172,14 @@ fun NavakankariBoardCanvas(
                 val fromP = last.fromNodeId?.let(::nodePos)
                 val toP = nodePos(last.toNodeId)
                 if (fromP != null && toP != null) {
-                    drawLine(HeritageBoardPalette.BrassBright.copy(alpha = 0.45f), fromP, toP, strokeWidth = edgeStroke * 1.8f, cap = StrokeCap.Round)
+                    drawLine(
+                        HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.56f else 0.28f),
+                        fromP,
+                        toP,
+                        strokeWidth = edgeStroke * 1.9f,
+                        cap = StrokeCap.Round
+                    )
+                    drawCircle(HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.45f else 0.24f), radius = span * 0.016f, center = fromP)
                 }
                 if (last.actionType == NavakankariActionType.CAPTURE && toP != null && progress < 1f) {
                     val capturedSeatColor = if (last.seatIndex == 0) p1Color else p0Color
@@ -185,7 +193,7 @@ fun NavakankariBoardCanvas(
                 }
             }
 
-            // Show crisp minimal capture rings & selected-only move dots
+            // Show crisp minimal capture rings, flying preview arcs & selected-only move dots
             val highlightR = span * 0.042f
             captureNodes.forEach { id ->
                 nodePos(id)?.let {
@@ -194,6 +202,23 @@ fun NavakankariBoardCanvas(
                 }
             }
             if (selectedNodeId != null) {
+                val activeSeat = state.activeSeatIndex
+                val isFlyingMode = (state.piecesToPlace[activeSeat] ?: 0) == 0 &&
+                    state.boardOccupancy.count { it.value == activeSeat } == 3
+                val selectedPos = nodePos(selectedNodeId)
+                if (isFlyingMode && selectedPos != null) {
+                    legalNodes.asSequence().filter { it !in captureNodes }.take(6).forEach { id ->
+                        nodePos(id)?.let { dest ->
+                            drawDashedArcPreview(
+                                from = selectedPos,
+                                to = dest,
+                                liftPx = span * 0.08f,
+                                color = extended.success.copy(alpha = 0.72f),
+                                strokeWidth = 1.9.dp.toPx()
+                            )
+                        }
+                    }
+                }
                 legalNodes.forEach { id -> if (id !in captureNodes) nodePos(id)?.let { drawLegalHalo(it, highlightR, extended.success, 0.95f) } }
             }
 

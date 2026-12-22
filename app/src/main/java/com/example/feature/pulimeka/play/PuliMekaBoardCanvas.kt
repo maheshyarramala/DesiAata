@@ -35,6 +35,7 @@ import com.example.domain.game.games.pulimeka.PuliMekaStandardBoard
 import com.example.feature.traditional.boards.HeritageBoardPalette
 import com.example.feature.traditional.boards.Tabletop3DBoardFrame
 import com.example.feature.traditional.boards.cachedBoardSurface
+import com.example.feature.traditional.boards.drawDashedArcPreview
 import com.example.feature.traditional.boards.drawLandingRipple
 import com.example.feature.traditional.boards.drawLegalHalo
 import com.example.feature.traditional.boards.drawSelectionRing
@@ -94,7 +95,7 @@ fun PuliMekaBoardCanvas(
                     inlayColor = HeritageBoardPalette.BrassBright
                 ) {
                     val minSide = minOf(size.width, size.height)
-                    val pad = minSide * 0.06f
+                    val pad = minSide * 0.048f
                     val boardSpan = minSide - (pad * 2f)
 
                     fun nodeOffset(nodeId: String): Offset? {
@@ -161,7 +162,7 @@ fun PuliMekaBoardCanvas(
                     detectTapGestures { tapOffset ->
                         val activeTopology = currentTopology
                         val minSide = minOf(size.width, size.height).toFloat()
-                        val pad = minSide * 0.06f
+                        val pad = minSide * 0.048f
                         val boardSpan = minSide - (pad * 2f)
                         val hitRadius = maxOf(48.dp.toPx() * 0.55f, boardSpan * 0.075f)
 
@@ -183,7 +184,7 @@ fun PuliMekaBoardCanvas(
                 }
         ) {
             val minSide = minOf(size.width, size.height)
-            val pad = minSide * 0.06f
+            val pad = minSide * 0.048f
             val boardSpan = minSide - (pad * 2f)
             val edgeStroke = maxOf(2.4.dp.toPx(), boardSpan * 0.008f)
 
@@ -197,19 +198,19 @@ fun PuliMekaBoardCanvas(
 
             // Subtle last move trail + animated capture ghost removal
             val progress = moveController.value
-            val pieceRadius = boardSpan * 0.047f
+            val pieceRadius = boardSpan * 0.052f
             if (lastMove != null) {
                 val toPos = nodeOffset(lastMove.toNodeId)
                 val fromPos = lastMove.fromNodeId?.let { nodeOffset(it) }
                 if (fromPos != null && toPos != null) {
                     drawLine(
-                        color = tigerGold.copy(alpha = 0.42f),
+                        color = tigerGold.copy(alpha = if (progress < 1f) 0.56f else 0.30f),
                         start = fromPos,
                         end = toPos,
-                        strokeWidth = edgeStroke * 1.8f,
+                        strokeWidth = edgeStroke * 1.9f,
                         cap = StrokeCap.Round
                     )
-                    drawCircle(tigerGold.copy(alpha = 0.36f), radius = boardSpan * 0.018f, center = fromPos)
+                    drawCircle(tigerGold.copy(alpha = if (progress < 1f) 0.45f else 0.28f), radius = boardSpan * 0.018f, center = fromPos)
                 }
                 if (lastMove.capturedNodeId != null) {
                     nodeOffset(lastMove.capturedNodeId)?.let { capturedPos ->
@@ -228,13 +229,23 @@ fun PuliMekaBoardCanvas(
                 }
             }
 
-            // Show crisp minimal target shapes ONLY when a piece is selected to move (non-color distinction: solid dot vs thick capture ring + crosshair)
+            // Show crisp minimal target shapes ONLY when a piece is selected to move (non-color distinction: solid dot vs thick capture ring + dashed leap arc)
             if (selectedNodeId != null) {
-                val dotRadius = boardSpan * 0.042f
+                val dotRadius = boardSpan * 0.044f
+                val selectedPos = nodeOffset(selectedNodeId)
                 captureDestinations.forEach { nodeId ->
-                    nodeOffset(nodeId)?.let {
-                        drawSelectionRing(it, dotRadius * 0.94f, captureHighlight)
-                        drawCircle(captureHighlight, radius = dotRadius * 0.22f, center = it)
+                    nodeOffset(nodeId)?.let { destPos ->
+                        if (selectedPos != null) {
+                            drawDashedArcPreview(
+                                from = selectedPos,
+                                to = destPos,
+                                liftPx = boardSpan * 0.085f,
+                                color = captureHighlight,
+                                strokeWidth = 2.2.dp.toPx()
+                            )
+                        }
+                        drawSelectionRing(destPos, dotRadius * 0.96f, captureHighlight)
+                        drawCircle(captureHighlight, radius = dotRadius * 0.24f, center = destPos)
                     }
                 }
                 legalDestinations.forEach { nodeId ->
@@ -277,10 +288,13 @@ fun PuliMekaBoardCanvas(
                 } else 0f
 
                 if (isAnimatingTarget) {
-                    if (lastMove.capturedNodeId != null) {
-                        drawMilestonePulse(targetPos, pieceRadius, progress, captureHighlight, false, animPrefs)
-                    } else if (animPrefs.enabled) {
-                        drawLandingRipple(targetPos, pieceRadius, progress, tigerGold)
+                    when {
+                        lastMove.capturedNodeId != null ->
+                            drawMilestonePulse(targetPos, pieceRadius, progress, captureHighlight, false, animPrefs)
+                        lastMove.moveType == PuliMekaMoveType.PLACE_GOAT ->
+                            drawMilestonePulse(targetPos, pieceRadius * 0.92f, progress, tigerGold, false, animPrefs)
+                        animPrefs.enabled ->
+                            drawLandingRipple(targetPos, pieceRadius, progress, tigerGold)
                     }
                 }
 
@@ -307,7 +321,7 @@ fun PuliMekaBoardCanvas(
                     )
                     PuliMekaPieceType.GOAT -> draw3DGoatPiece(
                         center = drawCenter,
-                        radius = pieceRadius * 0.90f * scale,
+                        radius = pieceRadius * 0.92f * scale,
                         ivory = goatIvory,
                         rim = goatRim,
                         dark = Color(0xFF4A2E14),
@@ -411,13 +425,51 @@ private fun DrawScope.draw3DGoatPiece(
     drawCircle(color = Color.White.copy(alpha = 0.5f), radius = radius * 0.65f, center = Offset(c.x - radius * 0.12f, c.y - radius * 0.16f))
     drawCircle(color = rim, radius = radius, center = c, style = Stroke(width = maxOf(1.5f, radius * 0.13f)))
 
-    // Reuse a single pre-allocated Path for curved gold horns (zero GC pressure during 60fps arcs)
+    // Reuse a single pre-allocated Path for sculpted goat crest (sweeping horns + tapered bearded snout)
     hornsPath.reset()
-    hornsPath.moveTo(c.x - radius * 0.12f, c.y - radius * 0.06f)
-    hornsPath.quadraticTo(c.x - radius * 0.46f, c.y - radius * 0.48f, c.x - radius * 0.52f, c.y - radius * 0.10f)
-    hornsPath.moveTo(c.x + radius * 0.12f, c.y - radius * 0.06f)
-    hornsPath.quadraticTo(c.x + radius * 0.46f, c.y - radius * 0.48f, c.x + radius * 0.52f, c.y - radius * 0.10f)
-    drawPath(hornsPath, color = dark.copy(alpha = 0.85f), style = Stroke(width = maxOf(1.4f, radius * 0.12f), cap = StrokeCap.Round))
-    drawCircle(color = rim, radius = radius * 0.22f, center = Offset(c.x, c.y + radius * 0.16f))
-    drawCircle(color = dark.copy(alpha = 0.45f), radius = radius * 0.09f, center = Offset(c.x, c.y + radius * 0.16f))
+    // Swept crescent horns rising cleanly above the brow
+    hornsPath.moveTo(c.x - radius * 0.14f, c.y - radius * 0.08f)
+    hornsPath.quadraticTo(c.x - radius * 0.24f, c.y - radius * 0.56f, c.x - radius * 0.58f, c.y - radius * 0.34f)
+    hornsPath.moveTo(c.x + radius * 0.14f, c.y - radius * 0.08f)
+    hornsPath.quadraticTo(c.x + radius * 0.24f, c.y - radius * 0.56f, c.x + radius * 0.58f, c.y - radius * 0.34f)
+    drawPath(hornsPath, color = dark.copy(alpha = 0.90f), style = Stroke(width = maxOf(1.6f, radius * 0.135f), cap = StrokeCap.Round))
+
+    // Gold horn glint highlight
+    hornsPath.reset()
+    hornsPath.moveTo(c.x - radius * 0.18f, c.y - radius * 0.18f)
+    hornsPath.quadraticTo(c.x - radius * 0.28f, c.y - radius * 0.44f, c.x - radius * 0.46f, c.y - radius * 0.36f)
+    hornsPath.moveTo(c.x + radius * 0.18f, c.y - radius * 0.18f)
+    hornsPath.quadraticTo(c.x + radius * 0.28f, c.y - radius * 0.44f, c.x + radius * 0.46f, c.y - radius * 0.36f)
+    drawPath(hornsPath, color = rim.copy(alpha = 0.72f), style = Stroke(width = maxOf(0.8f, radius * 0.05f), cap = StrokeCap.Round))
+
+    // Sculpted small ears beneath horn base
+    drawLine(
+        color = dark.copy(alpha = 0.72f),
+        start = Offset(c.x - radius * 0.22f, c.y - radius * 0.06f),
+        end = Offset(c.x - radius * 0.48f, c.y + radius * 0.02f),
+        strokeWidth = maxOf(1.2f, radius * 0.10f),
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        color = dark.copy(alpha = 0.72f),
+        start = Offset(c.x + radius * 0.22f, c.y - radius * 0.06f),
+        end = Offset(c.x + radius * 0.48f, c.y + radius * 0.02f),
+        strokeWidth = maxOf(1.2f, radius * 0.10f),
+        cap = StrokeCap.Round
+    )
+
+    // Tapered carved bronze goat face / shield + tiny goatee tip
+    hornsPath.reset()
+    hornsPath.moveTo(c.x - radius * 0.28f, c.y - radius * 0.08f)
+    hornsPath.quadraticTo(c.x, c.y - radius * 0.18f, c.x + radius * 0.28f, c.y - radius * 0.08f)
+    hornsPath.lineTo(c.x + radius * 0.14f, c.y + radius * 0.34f)
+    hornsPath.lineTo(c.x, c.y + radius * 0.48f)
+    hornsPath.lineTo(c.x - radius * 0.14f, c.y + radius * 0.34f)
+    hornsPath.close()
+    drawPath(hornsPath, color = rim.copy(alpha = 0.92f))
+    drawPath(hornsPath, color = dark.copy(alpha = 0.80f), style = Stroke(width = maxOf(0.9f, radius * 0.065f)))
+    // Crisp dark muzzle dot & subtle brow notch
+    drawCircle(color = dark.copy(alpha = 0.82f), radius = radius * 0.07f, center = Offset(c.x, c.y + radius * 0.26f))
+    drawCircle(color = ivory.copy(alpha = 0.75f), radius = radius * 0.08f, center = Offset(c.x - radius * 0.10f, c.y + radius * 0.02f))
+    drawCircle(color = ivory.copy(alpha = 0.75f), radius = radius * 0.08f, center = Offset(c.x + radius * 0.10f, c.y + radius * 0.02f))
 }

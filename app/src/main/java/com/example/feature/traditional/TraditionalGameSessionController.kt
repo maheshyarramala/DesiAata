@@ -112,7 +112,8 @@ data class RollTraySpec(
     val selectedRollIndex: Int = 0,
     val isCombinedSelected: Boolean = false,
     val canCombineDice: Boolean = false,
-    val canPassTurn: Boolean = false
+    val canPassTurn: Boolean = false,
+    val bonusLabel: String? = null
 )
 
 data class HudMetricItem(
@@ -1714,6 +1715,35 @@ class TraditionalGameSessionController @Inject constructor(
                 val board = SnakesAndLaddersBoardCatalog.getConfig(r.boardConfigId)
                 val leaderPos = st.playerPositions.values.maxOrNull() ?: 0
                 val currentPos = st.playerPositions[st.activeSeatIndex] ?: 0
+                val lastSnl = st.lastMove
+                val shortTurnHint = when {
+                    st.isTerminal -> st.endReason ?: "Match complete"
+                    lastSnl == null -> "${playerName(st.activeSeatIndex)}: roll the die"
+                    lastSnl.transitionType == SnakesTransitionType.LADDER -> {
+                        val mover = if (st.players.firstOrNull { it.seatIndex == lastSnl.seatIndex }?.isAi == true) "Bot" else playerName(lastSnl.seatIndex)
+                        "$mover: ${lastSnl.diceValue} → Ladder to ${lastSnl.toSquare}"
+                    }
+                    lastSnl.transitionType == SnakesTransitionType.SNAKE -> {
+                        val mover = if (st.players.firstOrNull { it.seatIndex == lastSnl.seatIndex }?.isAi == true) "Bot" else playerName(lastSnl.seatIndex)
+                        "$mover: ${lastSnl.diceValue} → Snake to ${lastSnl.toSquare}"
+                    }
+                    lastSnl.transitionType == SnakesTransitionType.OVERSHOOT_BOUNCE -> {
+                        val mover = if (st.players.firstOrNull { it.seatIndex == lastSnl.seatIndex }?.isAi == true) "Bot" else playerName(lastSnl.seatIndex)
+                        "$mover: bounced to ${lastSnl.toSquare}"
+                    }
+                    else -> {
+                        val mover = if (st.players.firstOrNull { it.seatIndex == lastSnl.seatIndex }?.isAi == true) "Bot" else playerName(lastSnl.seatIndex)
+                        "$mover rolled ${lastSnl.diceValue} → ${lastSnl.toSquare}"
+                    }
+                }
+                val bonusTag = when {
+                    st.isTerminal -> null
+                    st.consecutiveSixes >= r.maxConsecutiveSixes - 1 && st.consecutiveSixes > 0 ->
+                        "${st.consecutiveSixes}/${r.maxConsecutiveSixes} sixes"
+                    lastSnl?.grantsExtraTurn == true && lastSnl.seatIndex == st.activeSeatIndex ->
+                        "Roll Again!"
+                    else -> null
+                }
                 TraditionalSessionSnapshot(
                     matchId = matchId,
                     gameId = GameId.SNAKES_AND_LADDERS,
@@ -1722,14 +1752,15 @@ class TraditionalGameSessionController @Inject constructor(
                     holder = holder,
                     activeSeatIndex = st.activeSeatIndex,
                     currentPlayerName = playerName(st.activeSeatIndex),
-                    currentPhaseLabel = "Square $currentPos/${board.finishSquare}",
-                    turnHint = st.lastOutcomeMessage ?: "${playerName(st.activeSeatIndex)}: roll the die!",
+                    currentPhaseLabel = "Sq $currentPos/${board.finishSquare}",
+                    turnHint = shortTurnHint,
                     rollTray = RollTraySpec(
                         mechanism = RollMechanism.SIX_SIDED_DIE,
                         canRollNow = !st.isTerminal,
                         rollButtonLabel = "Roll Die",
-                        lastRollLabel = st.lastDiceValue?.let { "Last Roll: $it" },
-                        diceValues = st.lastDiceValue?.let(::listOf).orEmpty()
+                        lastRollLabel = st.lastDiceValue?.toString(),
+                        diceValues = st.lastDiceValue?.let(::listOf).orEmpty(),
+                        bonusLabel = bonusTag
                     ),
                     hudMetrics = listOf(
                         HudMetricItem("At Square", "$currentPos", "hud_square"),
@@ -1757,6 +1788,17 @@ class TraditionalGameSessionController @Inject constructor(
                 }.orEmpty()
                 val finishedActive = st.tokenSteps[st.activeSeatIndex]?.count { it >= 24 } ?: 0
                 val totalCaps = st.capturesBySeat.values.sum()
+                val cbHint = when {
+                    st.isTerminal -> st.endReason ?: "Match complete"
+                    st.pendingRollValue == null -> "Roll the cowries"
+                    legalTokens.isNotEmpty() -> "Pick a pawn (+${st.pendingRollValue})"
+                    else -> "No moves — passing"
+                }
+                val cbBonus = when {
+                    st.isTerminal -> null
+                    st.pendingRollValue == 8 || st.pendingRollValue == 4 -> "Extra Roll!"
+                    else -> null
+                }
                 TraditionalSessionSnapshot(
                     matchId = matchId,
                     gameId = GameId.CHOWKA_BARA,
@@ -1766,8 +1808,8 @@ class TraditionalGameSessionController @Inject constructor(
                     legalTokenIndices = legalTokens,
                     activeSeatIndex = st.activeSeatIndex,
                     currentPlayerName = playerName(st.activeSeatIndex),
-                    currentPhaseLabel = if (st.pendingRollValue == null) "Cast Cowries" else "Move (${st.pendingRollValue})",
-                    turnHint = st.statusMessage,
+                    currentPhaseLabel = if (st.pendingRollValue == null) "Roll" else "Move +${st.pendingRollValue}",
+                    turnHint = cbHint,
                     rollTray = RollTraySpec(
                         mechanism = RollMechanism.FOUR_COWRIES,
                         canRollNow = !st.isTerminal && st.pendingRollValue == null,
@@ -1779,7 +1821,8 @@ class TraditionalGameSessionController @Inject constructor(
                                 else -> "Rolled $it"
                             }
                         },
-                        cowrieShellsUp = st.lastCowrieShells
+                        cowrieShellsUp = st.lastCowrieShells,
+                        bonusLabel = cbBonus
                     ),
                     hudMetrics = listOf(
                         HudMetricItem("Home", "$finishedActive/${r.tokensPerPlayer}", "hud_finished"),
@@ -1811,6 +1854,17 @@ class TraditionalGameSessionController @Inject constructor(
                 val finishStep = (r.boardDimension * r.boardDimension) - 1
                 val finishedActive = st.tokenSteps[st.activeSeatIndex]?.count { it >= finishStep } ?: 0
                 val totalCaps = st.capturesBySeat.values.sum()
+                val acHint = when {
+                    st.isTerminal -> st.endReason ?: "Match complete"
+                    st.isAwaitingThrow -> "Roll the cowries"
+                    activeRoll != null && legalTokens.isNotEmpty() -> "Pick a pawn (+$activeRoll)"
+                    else -> "Pick a roll chip"
+                }
+                val acBonus = when {
+                    st.isTerminal -> null
+                    st.lastRollValue == 8 || st.lastRollValue == 4 -> "Extra Roll!"
+                    else -> null
+                }
                 TraditionalSessionSnapshot(
                     matchId = matchId,
                     gameId = GameId.ASHTA_CHAMMA,
@@ -1820,8 +1874,8 @@ class TraditionalGameSessionController @Inject constructor(
                     legalTokenIndices = legalTokens,
                     activeSeatIndex = st.activeSeatIndex,
                     currentPlayerName = playerName(st.activeSeatIndex),
-                    currentPhaseLabel = if (st.isAwaitingThrow) "Throw Cowries" else "Spend Roll",
-                    turnHint = st.statusMessage,
+                    currentPhaseLabel = if (st.isAwaitingThrow) "Roll" else "Move",
+                    turnHint = acHint,
                     rollTray = RollTraySpec(
                         mechanism = RollMechanism.FOUR_COWRIES,
                         canRollNow = !st.isTerminal && st.isAwaitingThrow,
@@ -1835,7 +1889,8 @@ class TraditionalGameSessionController @Inject constructor(
                         },
                         cowrieShellsUp = st.lastCowrieShells,
                         queuedRolls = st.pendingRollQueue,
-                        selectedRollIndex = selectedQ
+                        selectedRollIndex = selectedQ,
+                        bonusLabel = acBonus
                     ),
                     hudMetrics = listOf(
                         HudMetricItem("Home", "$finishedActive/${r.tokensPerPlayer}", "hud_finished"),
@@ -1863,6 +1918,17 @@ class TraditionalGameSessionController @Inject constructor(
                 }.orEmpty()
                 val finishedActive = st.tokenSteps[st.activeSeatIndex]?.count { it >= 83 } ?: 0
                 val totalCaps = st.capturesBySeat.values.sum()
+                val pacHint = when {
+                    st.isTerminal -> st.endReason ?: "Match complete"
+                    st.pendingRollValue == null -> "Cast 6 cowries"
+                    legalTokens.isNotEmpty() -> "Pick a pawn (+${st.pendingRollValue})"
+                    else -> "Pass or wait"
+                }
+                val pacBonus = when {
+                    st.isTerminal -> null
+                    st.pendingRollValue == 25 || st.pendingRollValue == 10 || st.pendingRollValue == 6 -> "Extra Roll!"
+                    else -> null
+                }
                 TraditionalSessionSnapshot(
                     matchId = matchId,
                     gameId = GameId.PACHISI,
@@ -1872,8 +1938,8 @@ class TraditionalGameSessionController @Inject constructor(
                     legalTokenIndices = legalTokens,
                     activeSeatIndex = st.activeSeatIndex,
                     currentPlayerName = playerName(st.activeSeatIndex),
-                    currentPhaseLabel = if (st.pendingRollValue == null) "Cast 6 Cowries" else "Move (${st.pendingRollValue})",
-                    turnHint = st.statusMessage,
+                    currentPhaseLabel = if (st.pendingRollValue == null) "Roll" else "Move +${st.pendingRollValue}",
+                    turnHint = pacHint,
                     rollTray = RollTraySpec(
                         mechanism = RollMechanism.SIX_COWRIES,
                         canRollNow = !st.isTerminal && st.pendingRollValue == null,
@@ -1887,7 +1953,8 @@ class TraditionalGameSessionController @Inject constructor(
                             }
                         },
                         cowrieShellsUp = st.lastCowrieShells,
-                        canPassTurn = !st.isTerminal && st.pendingRollValue != null && r.allowVoluntaryPass
+                        canPassTurn = !st.isTerminal && st.pendingRollValue != null && r.allowVoluntaryPass,
+                        bonusLabel = pacBonus
                     ),
                     hudMetrics = listOf(
                         HudMetricItem("Charkoni", "$finishedActive/${r.tokensPerPlayer}", "hud_finished"),
@@ -1921,6 +1988,12 @@ class TraditionalGameSessionController @Inject constructor(
                 }
                 val finishedActive = st.tokenSteps[st.activeSeatIndex]?.count { it >= 75 } ?: 0
                 val totalCaps = st.capturesBySeat.values.sum()
+                val pagHint = when {
+                    st.isTerminal -> st.endReason ?: "Match complete"
+                    st.pendingDice.isEmpty() -> "Roll stick dice"
+                    legalTokens.isNotEmpty() -> "Pick a pawn"
+                    else -> "Pick a die"
+                }
                 TraditionalSessionSnapshot(
                     matchId = matchId,
                     gameId = GameId.PAGADE,
@@ -1930,8 +2003,8 @@ class TraditionalGameSessionController @Inject constructor(
                     legalTokenIndices = legalTokens,
                     activeSeatIndex = st.activeSeatIndex,
                     currentPlayerName = playerName(st.activeSeatIndex),
-                    currentPhaseLabel = if (st.pendingDice.isEmpty()) "Roll Paga" else "Spend Dice",
-                    turnHint = st.statusMessage,
+                    currentPhaseLabel = if (st.pendingDice.isEmpty()) "Roll" else "Move",
+                    turnHint = pagHint,
                     rollTray = RollTraySpec(
                         mechanism = RollMechanism.TWO_STICK_DICE,
                         canRollNow = !st.isTerminal && st.pendingDice.isEmpty(),
