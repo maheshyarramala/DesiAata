@@ -25,6 +25,7 @@ import com.example.core.animation.CaptureAnimation.drawMilestonePulse
 import com.example.core.animation.LocalAnimationPreferences
 import com.example.core.animation.PieceMotionType
 import com.example.core.animation.PieceMovementAnimator
+import com.example.core.animation.rememberActivePulsePhase
 import com.example.core.animation.rememberGameAnimationController
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.domain.game.games.pulimeka.PuliMekaBoardTopology
@@ -69,6 +70,8 @@ fun PuliMekaBoardCanvas(
     )
     val nodeMap = remember(topology) { topology.nodes.associateBy { it.id } }
     val goatHornsPath = remember { Path() }
+    val pulsePhase = rememberActivePulsePhase(active = selectedNodeId != null)
+    val pulseWave = PieceMovementAnimator.pulseWave(pulsePhase)
 
     val currentOnNodeTapped by rememberUpdatedState(onNodeTapped)
     val currentTopology by rememberUpdatedState(topology)
@@ -203,14 +206,20 @@ fun PuliMekaBoardCanvas(
                 val toPos = nodeOffset(lastMove.toNodeId)
                 val fromPos = lastMove.fromNodeId?.let { nodeOffset(it) }
                 if (fromPos != null && toPos != null) {
+                    val wakeEnd = if (progress < 1f) {
+                        Offset(
+                            fromPos.x + (toPos.x - fromPos.x) * progress,
+                            fromPos.y + (toPos.y - fromPos.y) * progress
+                        )
+                    } else toPos
                     drawLine(
-                        color = tigerGold.copy(alpha = if (progress < 1f) 0.56f else 0.30f),
+                        color = tigerGold.copy(alpha = if (progress < 1f) 0.62f else 0.30f),
                         start = fromPos,
-                        end = toPos,
+                        end = wakeEnd,
                         strokeWidth = edgeStroke * 1.9f,
                         cap = StrokeCap.Round
                     )
-                    drawCircle(tigerGold.copy(alpha = if (progress < 1f) 0.45f else 0.28f), radius = boardSpan * 0.018f, center = fromPos)
+                    drawCircle(tigerGold.copy(alpha = if (progress < 1f) 0.48f else 0.28f), radius = boardSpan * 0.018f, center = fromPos)
                 }
                 if (lastMove.capturedNodeId != null) {
                     nodeOffset(lastMove.capturedNodeId)?.let { capturedPos ->
@@ -244,7 +253,7 @@ fun PuliMekaBoardCanvas(
                                 strokeWidth = 2.2.dp.toPx()
                             )
                         }
-                        drawSelectionRing(destPos, dotRadius * 0.96f, captureHighlight)
+                        drawSelectionRing(destPos, dotRadius * 0.96f, captureHighlight, pulseWave)
                         drawCircle(captureHighlight, radius = dotRadius * 0.24f, center = destPos)
                     }
                 }
@@ -306,7 +315,7 @@ fun PuliMekaBoardCanvas(
                 }
 
                 if (isSelected) {
-                    drawSelectionRing(drawCenter, pieceRadius * 1.24f, tigerGold)
+                    drawSelectionRing(drawCenter, pieceRadius * 1.24f, tigerGold, pulseWave)
                 }
 
                 when (pieceType) {

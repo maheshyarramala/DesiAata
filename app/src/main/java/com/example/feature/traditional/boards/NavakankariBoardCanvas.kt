@@ -21,6 +21,7 @@ import com.example.core.animation.CaptureAnimation.drawCaptureGhostAndImpact
 import com.example.core.animation.LocalAnimationPreferences
 import com.example.core.animation.PieceMotionType
 import com.example.core.animation.PieceMovementAnimator
+import com.example.core.animation.rememberActivePulsePhase
 import com.example.core.animation.rememberGameAnimationController
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.domain.game.games.navakankari.NavakankariActionType
@@ -54,6 +55,8 @@ fun NavakankariBoardCanvas(
     )
 
     val currentOnNodeTapped by rememberUpdatedState(onNodeTapped)
+    val pulsePhase = rememberActivePulsePhase(active = selectedNodeId != null || captureNodes.isNotEmpty())
+    val pulseWave = PieceMovementAnimator.pulseWave(pulsePhase)
     val p0Color = Color(state.players.getOrNull(0)?.colorToken?.primaryHex ?: 0xFFD6A84B)
     val p0Dark = Color(state.players.getOrNull(0)?.colorToken?.darkHex ?: 0xFF7D5A14)
     val p1Color = Color(state.players.getOrNull(1)?.colorToken?.primaryHex ?: 0xFFC47C42)
@@ -172,14 +175,17 @@ fun NavakankariBoardCanvas(
                 val fromP = last.fromNodeId?.let(::nodePos)
                 val toP = nodePos(last.toNodeId)
                 if (fromP != null && toP != null) {
+                    val wakeEnd = if (progress < 1f) {
+                        Offset(fromP.x + (toP.x - fromP.x) * progress, fromP.y + (toP.y - fromP.y) * progress)
+                    } else toP
                     drawLine(
-                        HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.56f else 0.28f),
+                        HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.62f else 0.28f),
                         fromP,
-                        toP,
+                        wakeEnd,
                         strokeWidth = edgeStroke * 1.9f,
                         cap = StrokeCap.Round
                     )
-                    drawCircle(HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.45f else 0.24f), radius = span * 0.016f, center = fromP)
+                    drawCircle(HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.48f else 0.24f), radius = span * 0.016f, center = fromP)
                 }
                 if (last.actionType == NavakankariActionType.CAPTURE && toP != null && progress < 1f) {
                     val capturedSeatColor = if (last.seatIndex == 0) p1Color else p0Color
@@ -197,7 +203,7 @@ fun NavakankariBoardCanvas(
             val highlightR = span * 0.042f
             captureNodes.forEach { id ->
                 nodePos(id)?.let {
-                    drawSelectionRing(it, highlightR * 0.94f, Color(0xFFFF5A52))
+                    drawSelectionRing(it, highlightR * 0.94f, Color(0xFFFF5A52), pulseWave)
                     drawCircle(Color(0xFFFF5A52), radius = highlightR * 0.22f, center = it)
                 }
             }
@@ -260,7 +266,7 @@ fun NavakankariBoardCanvas(
                     PieceMovementAnimator.scaleAt(progress, lastMotionType, motionScale)
                 } else if (isSelected) 1.07f else 1f
                 if (isSelected) {
-                    drawSelectionRing(animCenter, stoneR * 1.24f, HeritageBoardPalette.BrassBright)
+                    drawSelectionRing(animCenter, stoneR * 1.24f, HeritageBoardPalette.BrassBright, pulseWave)
                 }
                 drawSculptedToken(
                     center = animCenter,

@@ -1,11 +1,15 @@
 package com.example.feature.traditional.play
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,6 +63,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -71,7 +77,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.animation.AnimatedCounterText
 import com.example.core.animation.LocalAnimationPreferences
+import com.example.core.animation.boardEntranceSettle
 import com.example.core.animation.invalidMoveShake
+import com.example.core.animation.tactilePressScale
 import com.example.core.animation.turnSwitchPulse
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.core.designsystem.components.LoadingStateView
@@ -217,9 +225,17 @@ fun TraditionalPlayScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                     titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
+                ),
+                modifier = Modifier.drawBehind {
+                    drawLine(
+                        color = Color(0xFFF3CC76).copy(alpha = 0.22f),
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
             )
         }
     ) { innerPadding ->
@@ -251,7 +267,23 @@ fun TraditionalPlayScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFF3CC76).copy(alpha = 0.13f),
+                                            Color(0xFF9C6639).copy(alpha = 0.05f),
+                                            Color.Transparent
+                                        ),
+                                        center = center,
+                                        radius = size.minDimension * 0.64f
+                                    ),
+                                    radius = size.minDimension * 0.64f,
+                                    center = center
+                                )
+                            }
+                            .boardEntranceSettle(),
                         contentAlignment = Alignment.Center
                     ) {
                         TraditionalBoardRenderer(
@@ -321,7 +353,23 @@ fun TraditionalPlayScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFF3CC76).copy(alpha = 0.14f),
+                                            Color(0xFF9C6639).copy(alpha = 0.05f),
+                                            Color.Transparent
+                                        ),
+                                        center = center,
+                                        radius = size.minDimension * 0.66f
+                                    ),
+                                    radius = size.minDimension * 0.66f,
+                                    center = center
+                                )
+                            }
+                            .boardEntranceSettle(),
                         contentAlignment = Alignment.Center
                     ) {
                         TraditionalBoardRenderer(
@@ -355,7 +403,11 @@ fun TraditionalPlayScreen(
                 }
             }
 
-            if (uiState.isPaused) {
+            AnimatedVisibility(
+                visible = uiState.isPaused,
+                enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.94f),
+                exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.96f)
+            ) {
                 TraditionalPausedOverlay(
                     onResume = { onEvent(TraditionalPlayEvent.ResumeMatch) },
                     onExit = {
@@ -468,13 +520,21 @@ private fun TurnHudCard(snapshot: TraditionalSessionSnapshot) {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("play_turn_indicator")
                         )
-                        Text(
-                            text = snapshot.turnHint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFC5B9A5),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        AnimatedContent(
+                            targetState = snapshot.turnHint,
+                            transitionSpec = {
+                                fadeIn(tween(prefs.durationMs(180))) togetherWith fadeOut(tween(prefs.durationMs(110)))
+                            },
+                            label = "traditional_turn_hint"
+                        ) { hint ->
+                            Text(
+                                text = hint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFC5B9A5),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -623,20 +683,27 @@ private fun TraditionalControlBar(
         listOf(Color(0xFFF3CC76).copy(alpha = 0.45f), Color(0xFF7B5416).copy(alpha = 0.2f))
     )
 
+    val undoInteraction = remember { MutableInteractionSource() }
+    val pauseInteraction = remember { MutableInteractionSource() }
+    val restartInteraction = remember { MutableInteractionSource() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(bottom = 2.dp)
             .testTag("play_control_bar"),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilledTonalButton(
             onClick = { onEvent(TraditionalPlayEvent.UndoLastMove) },
             enabled = uiState.canUndo,
+            interactionSource = undoInteraction,
             shape = pillShape,
             colors = buttonColors,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
+                .tactilePressScale(undoInteraction)
                 .border(1.dp, borderBrush, pillShape)
                 .testTag("play_undo_button")
         ) {
@@ -660,11 +727,13 @@ private fun TraditionalControlBar(
                 )
             },
             enabled = !uiState.isCompleted,
+            interactionSource = pauseInteraction,
             shape = pillShape,
             colors = buttonColors,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
+                .tactilePressScale(pauseInteraction)
                 .border(1.dp, borderBrush, pillShape)
                 .testTag("play_pause_button")
         ) {
@@ -685,11 +754,13 @@ private fun TraditionalControlBar(
                     onEvent(TraditionalPlayEvent.ConfirmRestartMatch)
                 }
             },
+            interactionSource = restartInteraction,
             shape = pillShape,
             colors = buttonColors,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
+                .tactilePressScale(restartInteraction)
                 .border(1.dp, borderBrush, pillShape)
                 .testTag("play_restart_button")
         ) {

@@ -21,6 +21,7 @@ import com.example.core.animation.CaptureAnimation.drawCaptureGhostAndImpact
 import com.example.core.animation.CaptureAnimation.drawMilestonePulse
 import com.example.core.animation.LocalAnimationPreferences
 import com.example.core.animation.PieceMovementAnimator
+import com.example.core.animation.rememberActivePulsePhase
 import com.example.core.animation.rememberGameAnimationController
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.domain.game.games.pachisi.PachisiBoard
@@ -54,6 +55,8 @@ fun PachisiBoardCanvas(
     val grid = PachisiBoard.GRID_SIZE
     val totalPlayers = state.players.size
     val activeSeat = state.activeSeatIndex
+    val pulsePhase = rememberActivePulsePhase(active = legalTokenIndices.isNotEmpty())
+    val pulseWave = PieceMovementAnimator.pulseWave(pulsePhase)
 
     Tabletop3DBoardFrame(
         inlayColor = Color(0xFFD6A84B),
@@ -255,7 +258,7 @@ fun PachisiBoardCanvas(
                     val player = state.players.firstOrNull { it.seatIndex == seat }
                     val isMovable = seat == activeSeat && seatTokens.any { it.second in legalTokenIndices }
                     if (isMovable) {
-                        drawSelectionRing(center, r * 1.32f, HeritageBoardPalette.BrassBright)
+                        drawSelectionRing(center, r * 1.32f, HeritageBoardPalette.BrassBright, pulseWave)
                     }
                     drawSculptedToken(
                         center = center,
@@ -299,6 +302,7 @@ fun PachisiBoardCanvas(
                     motionScale = motionScale,
                     hopHeightPerStep = cellSize * 0.30f
                 )
+                val hopScale = PieceMovementAnimator.hopScaleAt(waypoints, progress, motionScale)
                 val isHome = toS >= PachisiBoard.FINISH_STEP
                 val isSafe = destCell in PachisiBoard.castleSafeCells
                 if (isHome || isSafe) {
@@ -309,11 +313,11 @@ fun PachisiBoardCanvas(
                 val player = state.players.firstOrNull { it.seatIndex == seat }
                 val isMovable = seat == activeSeat && tokenIdx in legalTokenIndices
                 if (isMovable) {
-                    drawSelectionRing(pos, r * 1.32f, HeritageBoardPalette.BrassBright)
+                    drawSelectionRing(pos, r * 1.32f * hopScale, HeritageBoardPalette.BrassBright, pulseWave)
                 }
                 drawSculptedToken(
                     center = pos,
-                    radius = r,
+                    radius = r * hopScale,
                     primaryColor = Color(player?.colorToken?.primaryHex ?: 0xFFD6A84B),
                     darkColor = Color(player?.colorToken?.darkHex ?: 0xFF7D5A14),
                     rimColor = Color(0xFFF6E7C1),

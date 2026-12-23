@@ -22,6 +22,7 @@ import com.example.core.animation.CaptureAnimation.drawMilestonePulse
 import com.example.core.animation.LocalAnimationPreferences
 import com.example.core.animation.PieceMotionType
 import com.example.core.animation.PieceMovementAnimator
+import com.example.core.animation.rememberActivePulsePhase
 import com.example.core.animation.rememberGameAnimationController
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.domain.game.games.alquerque.AlquerqueBoard
@@ -49,6 +50,10 @@ fun AlquerqueBoardCanvas(
     )
 
     val currentOnNodeTapped by rememberUpdatedState(onNodeTapped)
+    val pulsePhase = rememberActivePulsePhase(
+        active = selectedNodeId != null || captureNodes.isNotEmpty() || state.activeChainNodeId != null
+    )
+    val pulseWave = PieceMovementAnimator.pulseWave(pulsePhase)
     val p0Color = Color(state.players.getOrNull(0)?.colorToken?.primaryHex ?: 0xFFF6F0E4)
     val p0Dark = Color(state.players.getOrNull(0)?.colorToken?.darkHex ?: 0xFF9C8862)
     val p1Color = Color(state.players.getOrNull(1)?.colorToken?.primaryHex ?: 0xFFC47C42)
@@ -148,14 +153,17 @@ fun AlquerqueBoardCanvas(
                 val fromP = last.fromNodeId?.let(::nodePos)
                 val toP = nodePos(last.toNodeId)
                 if (fromP != null && toP != null) {
+                    val wakeEnd = if (progress < 1f) {
+                        Offset(fromP.x + (toP.x - fromP.x) * progress, fromP.y + (toP.y - fromP.y) * progress)
+                    } else toP
                     drawLine(
-                        HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.56f else 0.28f),
+                        HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.62f else 0.28f),
                         fromP,
-                        toP,
+                        wakeEnd,
                         strokeWidth = edgeStroke * 1.9f,
                         cap = StrokeCap.Round
                     )
-                    drawCircle(HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.45f else 0.24f), radius = span * 0.016f, center = fromP)
+                    drawCircle(HeritageBoardPalette.BrassBright.copy(alpha = if (progress < 1f) 0.48f else 0.24f), radius = span * 0.016f, center = fromP)
                 }
                 last.capturedNodeId?.let(::nodePos)?.let { capP ->
                     if (progress < 1f) {
@@ -186,7 +194,7 @@ fun AlquerqueBoardCanvas(
                             strokeWidth = 2.2.dp.toPx()
                         )
                     }
-                    drawSelectionRing(destPos, highlightR * 0.96f, Color(0xFFFF5A52))
+                    drawSelectionRing(destPos, highlightR * 0.96f, Color(0xFFFF5A52), pulseWave)
                     drawCircle(Color(0xFFFF5A52), radius = highlightR * 0.24f, center = destPos)
                 }
             }
@@ -232,11 +240,11 @@ fun AlquerqueBoardCanvas(
                 } else if (isSelected || isChainActive) 1.07f else 1f
 
                 if (isChainActive) {
-                    drawSelectionRing(animCenter, stoneR * 1.38f, Color(0xFFFF5A52))
+                    drawSelectionRing(animCenter, stoneR * 1.38f, Color(0xFFFF5A52), pulseWave)
                 }
                 if (isSelected) {
                     val haloColor = if (isChainActive) Color(0xFFFF5A52) else HeritageBoardPalette.BrassBright
-                    drawSelectionRing(animCenter, stoneR * 1.24f, haloColor)
+                    drawSelectionRing(animCenter, stoneR * 1.24f, haloColor, pulseWave)
                 }
 
                 drawSculptedToken(

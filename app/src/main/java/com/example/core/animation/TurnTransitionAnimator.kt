@@ -4,16 +4,26 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -133,3 +143,74 @@ fun Modifier.turnSwitchPulse(turnKey: Any?): Modifier = composed {
         scaleY = pulse.value
     }
 }
+
+/**
+ * One-shot subtle tabletop settle when entering a game screen (zero ongoing cost after settling).
+ */
+fun Modifier.boardEntranceSettle(): Modifier = composed {
+    val prefs = LocalAnimationPreferences.current
+    val settle = remember { Animatable(if (prefs.enabled) 0f else 1f) }
+
+    LaunchedEffect(prefs.enabled, prefs.intensity) {
+        if (!prefs.enabled) {
+            settle.snapTo(1f)
+            return@LaunchedEffect
+        }
+        settle.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(
+                durationMillis = prefs.durationMs(340),
+                easing = FastOutSlowInEasing
+            )
+        )
+    }
+
+    graphicsLayer {
+        val t = settle.value
+        val startScale = if (prefs.isReduced) 0.985f else 0.955f
+        val s = startScale + (1f - startScale) * t
+        scaleX = s
+        scaleY = s
+        alpha = (0.35f + 0.65f * t).coerceIn(0f, 1f)
+    }
+}
+
+/**
+ * Subtle spring press scale tied to an existing [interactionSource] so control buttons feel tactile.
+ */
+fun Modifier.tactilePressScale(interactionSource: InteractionSource): Modifier = composed {
+    val prefs = LocalAnimationPreferences.current
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && prefs.enabled) {
+            if (prefs.isReduced) 0.98f else 0.95f
+        } else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 700f),
+        label = "tactile_press_scale"
+    )
+    graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
+ * Breathing phase in [0f, 1f] that runs ONLY while [active] is true (zero idle CPU/battery cost).
+ */
+@Composable
+fun rememberActivePulsePhase(active: Boolean, durationMs: Int = 1200): Float {
+    val prefs = LocalAnimationPreferences.current
+    if (!active || !prefs.enabled || prefs.isReduced) return 0f
+    val transition = rememberInfiniteTransition(label = "selected_pulse_transition")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = durationMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "selected_pulse_phase"
+    )
+    return phase
+}
+

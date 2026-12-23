@@ -2,6 +2,7 @@ package com.example.feature.traditional.boards
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import com.example.core.animation.AnimatedCounterText
 import com.example.core.animation.rememberCowrieRollAnimators
 import com.example.core.animation.rememberDiceRollAnimator
+import com.example.core.animation.tactilePressScale
+import com.example.core.animation.turnSwitchPulse
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.feature.traditional.RollMechanism
 import com.example.feature.traditional.RollTraySpec
@@ -79,6 +83,8 @@ fun TraditionalRollTray(
         shellCount = cowrieCount,
         hasRollValue = hasRoll
     )
+    val rollInteraction = remember { MutableInteractionSource() }
+    val passInteraction = remember { MutableInteractionSource() }
 
     ElevatedCard(
         modifier = modifier
@@ -253,8 +259,10 @@ fun TraditionalRollTray(
                         OutlinedButton(
                             onClick = onPassTurn,
                             enabled = interactive,
+                            interactionSource = passInteraction,
                             modifier = Modifier
                                 .height(48.dp)
+                                .tactilePressScale(passInteraction)
                                 .testTag("play_pass_turn_button")
                         ) {
                             Icon(Icons.Rounded.SkipNext, contentDescription = "Pass turn", modifier = Modifier.size(18.dp))
@@ -266,12 +274,15 @@ fun TraditionalRollTray(
                     Button(
                         onClick = onRollClick,
                         enabled = interactive && spec.canRollNow,
+                        interactionSource = rollInteraction,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = extended.goldAccent,
                             contentColor = Color(0xFF101827)
                         ),
                         modifier = Modifier
                             .height(48.dp)
+                            .turnSwitchPulse(if (interactive && spec.canRollNow) spec.rollButtonLabel else null)
+                            .tactilePressScale(rollInteraction)
                             .testTag("play_roll_button")
                     ) {
                         Icon(Icons.Rounded.Casino, contentDescription = null, modifier = Modifier.size(18.dp))

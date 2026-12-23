@@ -130,12 +130,31 @@ object PieceMovementAnimator {
         val segmentCount = waypoints.size - 1
         val scaled = t * segmentCount
         val segIndex = scaled.toInt().coerceIn(0, segmentCount - 1)
-        val localT = (scaled - segIndex).coerceIn(0f, 1f)
+        val rawLocalT = (scaled - segIndex).coerceIn(0f, 1f)
+        // Smooth per-step easing so each tile hop lifts briskly and settles with weight
+        val localT = rawLocalT * rawLocalT * (3f - 2f * rawLocalT)
         val a = waypoints[segIndex]
         val b = waypoints[segIndex + 1]
         val pos = Offset(a.x + (b.x - a.x) * localT, a.y + (b.y - a.y) * localT)
-        val lift = sin(localT * PI).toFloat() * hopHeightPerStep * motionScale
+        val lift = sin(rawLocalT * PI).toFloat() * hopHeightPerStep * motionScale
         return pos to lift
+    }
+
+    /**
+     * Subtle lift-linked scale pop during multi-step hops so moving tokens feel tactile & weighted.
+     */
+    fun hopScaleAt(
+        waypoints: List<Offset>,
+        progress: Float,
+        motionScale: Float = 1f
+    ): Float {
+        if (motionScale <= 0f || waypoints.size < 2) return 1f
+        val t = progress.coerceIn(0f, 1f)
+        if (t >= 1f || t <= 0f) return 1f
+        val segmentCount = waypoints.size - 1
+        val scaled = t * segmentCount
+        val rawLocalT = (scaled - scaled.toInt().coerceIn(0, segmentCount - 1)).coerceIn(0f, 1f)
+        return 1f + sin(rawLocalT * PI).toFloat() * 0.11f * motionScale
     }
 
     /**

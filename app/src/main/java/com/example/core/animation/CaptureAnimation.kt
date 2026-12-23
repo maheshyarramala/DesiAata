@@ -49,13 +49,24 @@ object CaptureAnimation {
             )
         }
 
-        // Crisp expanding impact ring
+        // Crisp expanding primary impact ring + trailing softer antique-gold ripple
+        val scale = preferences.motionScale().coerceAtLeast(0.4f)
         drawCircle(
-            color = CaptureRed.copy(alpha = fade * 0.78f),
-            radius = baseRadius * (0.95f + t * 1.10f * preferences.motionScale().coerceAtLeast(0.4f)),
+            color = CaptureRed.copy(alpha = fade * 0.80f),
+            radius = baseRadius * (0.95f + t * 1.12f * scale),
             center = center,
-            style = Stroke(width = maxOf(1.2.dp.toPx(), baseRadius * 0.16f * fade))
+            style = Stroke(width = maxOf(1.3.dp.toPx(), baseRadius * 0.17f * fade))
         )
+        if (t > 0.14f) {
+            val t2 = ((t - 0.14f) / 0.86f).coerceIn(0f, 1f)
+            val fade2 = (1f - t2).coerceIn(0f, 1f)
+            drawCircle(
+                color = AntiqueGold.copy(alpha = fade2 * 0.55f),
+                radius = baseRadius * (0.85f + t2 * 1.42f * scale),
+                center = center,
+                style = Stroke(width = maxOf(1.dp.toPx(), baseRadius * 0.10f * fade2))
+            )
+        }
 
         // Subtle gold impact sparks (only in Standard intensity)
         if (preferences.shouldAnimateParticles && t < 0.85f) {
@@ -102,9 +113,24 @@ object CaptureAnimation {
             for (i in 0 until dotCount) {
                 val a = (2.0 * PI * i) / dotCount
                 drawCircle(
-                    color = AntiqueGold.copy(alpha = fade * 0.8f),
-                    radius = maxOf(1.4.dp.toPx(), baseRadius * 0.09f * fade),
+                    color = AntiqueGold.copy(alpha = fade * 0.82f),
+                    radius = maxOf(1.4.dp.toPx(), baseRadius * 0.095f * fade),
                     center = Offset(center.x + (cos(a) * dist).toFloat(), center.y + (sin(a) * dist).toFloat())
+                )
+            }
+            // Delicate 4-point antique-gold star glint along cardinal axes
+            val rayInner = baseRadius * (0.45f + t * 0.45f)
+            val rayOuter = baseRadius * (1.05f + t * 1.05f)
+            val rayStroke = maxOf(1.2.dp.toPx(), baseRadius * 0.09f * fade)
+            for (i in 0 until 4) {
+                val a = (PI * 0.5) * i + 0.35
+                val cx = cos(a).toFloat()
+                val sy = sin(a).toFloat()
+                drawLine(
+                    color = Color(0xFFFFF4D2).copy(alpha = fade * 0.78f),
+                    start = Offset(center.x + cx * rayInner, center.y + sy * rayInner),
+                    end = Offset(center.x + cx * rayOuter, center.y + sy * rayOuter),
+                    strokeWidth = rayStroke
                 )
             }
         }

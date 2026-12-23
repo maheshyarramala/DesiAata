@@ -1,11 +1,15 @@
 package com.example.feature.pulimeka.play
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -58,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -71,7 +76,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.core.animation.AnimatedCounterText
 import com.example.core.animation.LocalAnimationPreferences
+import com.example.core.animation.boardEntranceSettle
 import com.example.core.animation.invalidMoveShake
+import com.example.core.animation.tactilePressScale
 import com.example.core.animation.turnSwitchPulse
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.core.designsystem.components.LoadingStateView
@@ -200,9 +207,17 @@ fun PuliMekaPlayScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                     titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
+                ),
+                modifier = Modifier.drawBehind {
+                    drawLine(
+                        color = Color(0xFFF3CC76).copy(alpha = 0.22f),
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
             )
         }
     ) { innerPadding ->
@@ -233,7 +248,23 @@ fun PuliMekaPlayScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight(),
+                            .fillMaxHeight()
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFF3CC76).copy(alpha = 0.13f),
+                                            Color(0xFF9C6639).copy(alpha = 0.05f),
+                                            Color.Transparent
+                                        ),
+                                        center = center,
+                                        radius = size.minDimension * 0.64f
+                                    ),
+                                    radius = size.minDimension * 0.64f,
+                                    center = center
+                                )
+                            }
+                            .boardEntranceSettle(),
                         contentAlignment = Alignment.Center
                     ) {
                         PuliMekaBoardCanvas(
@@ -304,7 +335,23 @@ fun PuliMekaPlayScreen(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxWidth(),
+                            .fillMaxWidth()
+                            .drawBehind {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            Color(0xFFF3CC76).copy(alpha = 0.14f),
+                                            Color(0xFF9C6639).copy(alpha = 0.05f),
+                                            Color.Transparent
+                                        ),
+                                        center = center,
+                                        radius = size.minDimension * 0.66f
+                                    ),
+                                    radius = size.minDimension * 0.66f,
+                                    center = center
+                                )
+                            }
+                            .boardEntranceSettle(),
                         contentAlignment = Alignment.Center
                     ) {
                         PuliMekaBoardCanvas(
@@ -323,7 +370,11 @@ fun PuliMekaPlayScreen(
                 }
             }
 
-            if (uiState.isPaused) {
+            AnimatedVisibility(
+                visible = uiState.isPaused,
+                enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.94f),
+                exit = fadeOut(tween(150)) + scaleOut(tween(150), targetScale = 0.96f)
+            ) {
                 PausedOverlay(
                     onResume = { onEvent(PuliMekaPlayEvent.ResumeMatch) },
                     onExit = {
@@ -598,13 +649,21 @@ private fun MatchHudHeader(
                     .testTag("play_turn_indicator")
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = actionHint,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            AnimatedContent(
+                targetState = actionHint,
+                transitionSpec = {
+                    fadeIn(tween(prefs.durationMs(180))) togetherWith fadeOut(tween(prefs.durationMs(120)))
+                },
+                label = "puli_action_hint"
+            ) { hint ->
+                Text(
+                    text = hint,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -709,20 +768,27 @@ private fun MatchControlBar(
         listOf(Color(0xFFF3CC76).copy(alpha = 0.45f), Color(0xFF7B5416).copy(alpha = 0.2f))
     )
 
+    val undoInteraction = remember { MutableInteractionSource() }
+    val pauseInteraction = remember { MutableInteractionSource() }
+    val restartInteraction = remember { MutableInteractionSource() }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(bottom = 2.dp)
             .testTag("play_control_bar"),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilledTonalButton(
             onClick = { onEvent(PuliMekaPlayEvent.UndoLastMove) },
             enabled = uiState.canUndo,
+            interactionSource = undoInteraction,
             shape = pillShape,
             colors = buttonColors,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
+                .tactilePressScale(undoInteraction)
                 .border(1.dp, borderBrush, pillShape)
                 .testTag("play_undo_button")
         ) {
@@ -746,11 +812,13 @@ private fun MatchControlBar(
                 )
             },
             enabled = !uiState.isCompleted,
+            interactionSource = pauseInteraction,
             shape = pillShape,
             colors = buttonColors,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
+                .tactilePressScale(pauseInteraction)
                 .border(1.dp, borderBrush, pillShape)
                 .testTag("play_pause_button")
         ) {
@@ -771,11 +839,13 @@ private fun MatchControlBar(
                     onEvent(PuliMekaPlayEvent.ConfirmRestartMatch)
                 }
             },
+            interactionSource = restartInteraction,
             shape = pillShape,
             colors = buttonColors,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
+                .tactilePressScale(restartInteraction)
                 .border(1.dp, borderBrush, pillShape)
                 .testTag("play_restart_button")
         ) {

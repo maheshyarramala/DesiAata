@@ -330,21 +330,24 @@ internal fun DrawScope.drawLegalHalo(
 }
 
 /**
- * Crisp subtle ring for selected pieces or capture targets.
+ * Crisp subtle ring for selected pieces or capture targets, with optional breathing pulse.
  */
 internal fun DrawScope.drawSelectionRing(
     center: Offset,
     radius: Float,
-    color: Color
+    color: Color,
+    pulseWave01: Float = 0f
 ) {
+    val radiusMul = 1f + pulseWave01 * 0.08f
+    val outerAlpha = 0.20f + pulseWave01 * 0.14f
     drawCircle(
-        color = color.copy(alpha = 0.22f),
-        radius = radius * 1.15f,
+        color = color.copy(alpha = outerAlpha),
+        radius = radius * (1.14f + pulseWave01 * 0.12f),
         center = center
     )
     drawCircle(
-        color = color.copy(alpha = 0.95f),
-        radius = radius,
+        color = color.copy(alpha = (0.86f + pulseWave01 * 0.12f).coerceIn(0f, 1f)),
+        radius = radius * radiusMul,
         center = center,
         style = Stroke(width = maxOf(2.2.dp.toPx(), radius * 0.13f))
     )
@@ -587,6 +590,7 @@ internal fun DrawScope.drawDirectionalChevron(
 
 /**
  * Restrained fading antique-gold hop trail behind the squares traversed by the most recent move.
+ * When [progress] < 1f, the trail visibly draws itself behind the moving piece.
  */
 internal fun DrawScope.drawHopTrail(
     waypoints: List<Offset>,
@@ -595,22 +599,32 @@ internal fun DrawScope.drawHopTrail(
     color: Color = HeritageBoardPalette.BrassBright
 ) {
     if (waypoints.size < 2) return
-    val baseFade = if (progress < 1f) 0.58f else 0.24f
+    val baseFade = if (progress < 1f) 0.64f else 0.24f
     val segCount = waypoints.size - 1
+    val head = progress.coerceIn(0f, 1f) * segCount
     for (i in 0 until segCount) {
+        if (i >= head) break
+        val segFill = (head - i).coerceIn(0f, 1f)
         val ageRatio = (i + 1).toFloat() / segCount.toFloat()
-        val segAlpha = baseFade * (0.35f + 0.65f * ageRatio)
+        val segAlpha = baseFade * (0.32f + 0.68f * ageRatio)
+        val start = waypoints[i]
+        val endRaw = waypoints[i + 1]
+        val end = if (segFill < 1f) {
+            Offset(start.x + (endRaw.x - start.x) * segFill, start.y + (endRaw.y - start.y) * segFill)
+        } else {
+            endRaw
+        }
         drawLine(
             color = color.copy(alpha = segAlpha),
-            start = waypoints[i],
-            end = waypoints[i + 1],
+            start = start,
+            end = end,
             strokeWidth = strokeWidth * (0.75f + 0.35f * ageRatio),
             cap = StrokeCap.Round
         )
         drawCircle(
             color = color.copy(alpha = segAlpha * 0.85f),
             radius = strokeWidth * 0.72f,
-            center = waypoints[i]
+            center = start
         )
     }
 }

@@ -1,9 +1,13 @@
 package com.example.feature.traditional.boards
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +35,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.core.animation.LocalAnimationPreferences
+import com.example.core.animation.tactilePressScale
 import com.example.core.designsystem.DesiAataThemeTokens
 import com.example.domain.game.games.ashtachamma.AshtaChammaBoardCatalog
 import com.example.domain.game.games.chowkabara.ChowkaBaraBoard
@@ -143,6 +151,8 @@ fun ActivePawnsStrip(
             ?: 0xFFD6A84B
     )
     val extended = DesiAataThemeTokens.colors
+    val animPrefs = LocalAnimationPreferences.current
+    val transitionDuration = if (animPrefs.enabled) animPrefs.durationMs(180) else 0
 
     Row(
         modifier = modifier
@@ -158,25 +168,41 @@ fun ActivePawnsStrip(
                 step < 0 -> "Out"
                 else -> "#$step"
             }
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .semantics {
-                        contentDescription = "Pawn ${idx + 1}, $statusText${if (isLegal) ", movable" else ""}"
-                    }
-                    .clickable(enabled = isLegal) { onTokenTapped(idx) }
-                    .testTag("pawn_chip_$idx"),
-                shape = MaterialTheme.shapes.small,
-                color = when {
+            val chipInteraction = remember { MutableInteractionSource() }
+            val chipBgColor by animateColorAsState(
+                targetValue = when {
                     isLegal -> extended.successContainer
                     isHome -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                     else -> MaterialTheme.colorScheme.surface
                 },
+                animationSpec = tween(transitionDuration),
+                label = "pawn_chip_bg_$idx"
+            )
+            val chipBorderColor by animateColorAsState(
+                targetValue = if (isLegal) extended.success else MaterialTheme.colorScheme.outlineVariant,
+                animationSpec = tween(transitionDuration),
+                label = "pawn_chip_border_$idx"
+            )
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .tactilePressScale(chipInteraction)
+                    .clip(MaterialTheme.shapes.small)
+                    .semantics {
+                        contentDescription = "Pawn ${idx + 1}, $statusText${if (isLegal) ", movable" else ""}"
+                    }
+                    .clickable(
+                        enabled = isLegal,
+                        interactionSource = chipInteraction,
+                        indication = LocalIndication.current
+                    ) { onTokenTapped(idx) }
+                    .testTag("pawn_chip_$idx"),
+                shape = MaterialTheme.shapes.small,
+                color = chipBgColor,
                 border = BorderStroke(
                     width = if (isLegal) 2.dp else 1.dp,
-                    color = if (isLegal) extended.success else MaterialTheme.colorScheme.outlineVariant
+                    color = chipBorderColor
                 )
             ) {
                 Row(
